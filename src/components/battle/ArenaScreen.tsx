@@ -11,6 +11,7 @@ import { PixelPanel } from "@/components/pixel/PixelPanel";
 import { useSoloBattle, type BattleEndPayload, type BattleView, type StartRequest, type Stance } from "@/lib/battle";
 import { isMuted, setMuted } from "@/lib/sfx";
 import type { StarterFighter } from "@/lib/starter-pack";
+import { STANCES as FLOOR_STANCES } from "@/lib/world/stance";
 import { Arena } from "./Arena";
 
 export type TeamFighter = StarterFighter;
@@ -108,25 +109,27 @@ export function ArenaScreen({ team, request }: Props) {
     <div className="flex flex-col gap-4">
       <Music track="arena" />
       {showArena ? (
-        <>
+        // The fight fills the screen, like the floor: the map, the stance buttons on the left, and nothing else in the way.
+        <div className="fixed inset-0 z-[9000] flex items-center justify-center bg-ink" data-fight>
+          <Arena full view={view} phase={phase} canFocus={!!controlledUnit && phase === "fighting"} canMove={!!controlledUnit && phase === "fighting" && !view.end} onFocus={focus} onMove={move} />
           {view.info && <FightHeader info={view.info} />}
-          <Arena view={view} phase={phase} canFocus={!!controlledUnit && phase === "fighting"} canMove={!!controlledUnit && phase === "fighting" && !view.end} onFocus={focus} onMove={move} />
-          <div className="flex justify-end">
-            <button
-              type="button"
-              aria-pressed={muted}
-              onClick={() => {
-                setMuted(!muted);
-                setMutedState(!muted);
-              }}
-              className="pixel-btn bg-panel px-3 py-1 text-base uppercase text-paper"
-            >
-              Sound: {muted ? "off" : "on"}
-            </button>
-          </div>
-          {phase === "fighting" && (controlledUnit ? <SkillBar view={view} onAuto={auto} /> : <StanceBar current={view.stances[view.yourSide]} onPick={setStance} />)}
-          {phase === "ended" && view.end && <ResultPanel end={view.end} onAgain={() => { reset(); go(request); }} onNext={nextFloor} />}
-        </>
+          {phase === "fighting" && <StanceRail current={view.stances[view.yourSide]} onPick={setStance} />}
+          {phase === "fighting" && controlledUnit && <SkillBar view={view} onAuto={auto} />}
+          <button
+            type="button"
+            aria-pressed={muted}
+            aria-label={muted ? "Turn sound on" : "Turn sound off"}
+            onClick={() => { setMuted(!muted); setMutedState(!muted); }}
+            className="pixel-box absolute bottom-2 left-2 z-[9600] bg-night/90 px-2 py-1 text-base uppercase text-paper"
+          >
+            Sound {muted ? "off" : "on"}
+          </button>
+          {phase === "ended" && view.end && (
+            <div className="absolute inset-0 z-[9700] flex items-center justify-center bg-ink/70 p-3">
+              <div className="w-full max-w-md"><ResultPanel end={view.end} onAgain={() => { reset(); go(request); }} onNext={nextFloor} /></div>
+            </div>
+          )}
+        </div>
       ) : phase === "starting" && view?.info?.mode === "raid" ? (
         <PixelPanel title="Next floor"><p className="text-xl text-paper" aria-live="polite">Getting the next floor ready...</p></PixelPanel>
       ) : phase === "queued" ? (
@@ -159,10 +162,10 @@ export function ArenaScreen({ team, request }: Props) {
 /** The mode, boss or floor being fought, above the arena. */
 function FightHeader({ info }: { info: NonNullable<BattleView["info"]> }) {
   return (
-    <div className="pixel-box flex flex-wrap items-center justify-between gap-2 bg-night px-3 py-2">
+    <div className="pointer-events-none absolute left-2 top-2 z-[9600] flex max-w-[60vw] items-center gap-3 bg-night/85 px-2 py-1 short:py-0.5">
       <div className="leading-tight">
-        <p className="text-2xl uppercase text-gold">{info.title}</p>
-        {info.subtitle && <p className="text-base text-steel">{info.subtitle}</p>}
+        <p className="text-xl uppercase text-gold short:text-base">{info.title}</p>
+        {info.subtitle && <p className="text-sm text-steel">{info.subtitle}</p>}
       </div>
       {info.mode === "raid" && info.stage && info.stages && (
         <ol className="flex gap-1" aria-label={`Floor ${info.stage} of ${info.stages}`}>
@@ -201,21 +204,34 @@ function SkillBar({ view, onAuto }: { view: BattleView; onAuto: () => void }) {
   if (!meta || !live) return null;
 
   return (
-    <PixelPanel title={`Steering ${meta.name}`}>
-      <p className="text-lg text-paper">Skills fire on their own when they&apos;re ready. You decide where your fighter stands.</p>
-      <div className="mt-3 flex items-center gap-2">
-        <span className="text-base uppercase text-steel">Energy</span>
-        <div className="pixel-bar h-3 flex-1 bg-ink">
-          <div className="h-full bg-sky transition-[width] duration-300" style={{ width: `${(live.energy / live.maxEnergy) * 100}%` }} />
-        </div>
+    <div className="pixel-box absolute bottom-2 left-1/2 z-[9600] flex w-[min(92vw,26rem)] -translate-x-1/2 items-center gap-2 bg-night/90 px-2 py-1 text-paper">
+      <span className="shrink-0 truncate text-sm uppercase text-steel">{meta.name}</span>
+      <div className="pixel-bar h-2.5 flex-1 bg-ink" aria-label="Energy">
+        <div className="h-full bg-sky transition-[width] duration-300" style={{ width: `${(live.energy / live.maxEnergy) * 100}%` }} />
       </div>
-      <p className="mt-2 text-base text-steel">
-        Tap the ground or use WASD to walk. Tap a rival to focus on it. Big attacks show a red circle: step out of it before it fills!
-      </p>
-      <button type="button" onClick={onAuto} className="pixel-btn mt-2 bg-panel px-3 py-1 text-base uppercase text-paper">
-        Let the AI move me (Space)
-      </button>
-    </PixelPanel>
+      <button type="button" onClick={onAuto} className="pixel-btn shrink-0 bg-panel px-2 py-0.5 text-sm uppercase text-paper">Auto</button>
+    </div>
+  );
+}
+
+/** The Attack / Balanced / Defend buttons down the left edge, the same as on the floor. */
+function StanceRail({ current, onPick }: { current: Stance; onPick: (s: Stance) => void }) {
+  return (
+    <div role="group" aria-label="Team behaviour" className="absolute left-2 top-1/2 z-[9600] flex -translate-y-1/2 flex-col gap-2 short:gap-1">
+      {FLOOR_STANCES.map((o) => (
+        <button
+          key={o.id} type="button" aria-pressed={current === o.id} aria-label={o.label} onClick={() => onPick(o.id)}
+          className={`group relative flex h-12 w-12 short:h-10 short:w-10 items-center justify-center pixel-box ${current === o.id ? "bg-gold" : "bg-night/90"}`}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/ui/stance-${{ offensive: "attack", neutral: "balanced", defensive: "defend" }[o.id]}.png`} alt="" className="h-8 w-8 [image-rendering:pixelated]" draggable={false} />
+          <span className="pointer-events-none absolute left-full top-1/2 ml-2 hidden -translate-y-1/2 whitespace-nowrap bg-night px-2 py-1 text-base uppercase text-paper group-hover:block group-focus-visible:block">
+            {o.label}
+            <span className="block text-sm normal-case opacity-80">{o.hint}</span>
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }
 

@@ -82,7 +82,10 @@ export function Arena({
   canMove,
   onFocus,
   onMove,
+  full = false,
 }: {
+  /** Fill the screen (as wide as it can be at 2:1) instead of sitting in a page. */
+  full?: boolean;
   view: BattleView;
   phase: Phase;
   /** True when the player steers a fighter, so clicking an enemy sets its focus target. */
@@ -171,7 +174,7 @@ export function Arena({
   return (
     <div
       ref={root}
-      className={clsx("pixel-box relative aspect-[2/1] w-full touch-manipulation select-none overflow-hidden bg-ink", stopped && "arena-hitstop", canMove && "cursor-pointer")}
+      className={clsx("relative aspect-[2/1] touch-manipulation select-none overflow-hidden bg-ink", full ? "w-[min(100vw,200dvh)]" : "pixel-box w-full", stopped && "arena-hitstop", canMove && "cursor-pointer")}
       role="group"
       aria-label="The arena"
       onPointerDown={ground}
