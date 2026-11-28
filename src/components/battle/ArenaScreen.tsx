@@ -120,7 +120,7 @@ export function ArenaScreen({ team, request }: Props) {
             aria-pressed={muted}
             aria-label={muted ? "Turn sound on" : "Turn sound off"}
             onClick={() => { setMuted(!muted); setMutedState(!muted); }}
-            className="pixel-box absolute bottom-2 left-2 z-[9600] bg-night/90 px-2 py-1 text-base uppercase text-paper"
+            className="pixel-box !absolute bottom-2 left-2 z-[9600] bg-night/90 px-2 py-1 text-base uppercase text-paper"
           >
             Sound {muted ? "off" : "on"}
           </button>
@@ -204,7 +204,7 @@ function SkillBar({ view, onAuto }: { view: BattleView; onAuto: () => void }) {
   if (!meta || !live) return null;
 
   return (
-    <div className="pixel-box absolute bottom-2 left-1/2 z-[9600] flex w-[min(92vw,26rem)] -translate-x-1/2 items-center gap-2 bg-night/90 px-2 py-1 text-paper">
+    <div className="pixel-box !absolute bottom-2 left-1/2 z-[9600] flex w-[min(92vw,26rem)] -translate-x-1/2 items-center gap-2 bg-night/90 px-2 py-1 text-paper">
       <span className="shrink-0 truncate text-sm uppercase text-steel">{meta.name}</span>
       <div className="pixel-bar h-2.5 flex-1 bg-ink" aria-label="Energy">
         <div className="h-full bg-sky transition-[width] duration-300" style={{ width: `${(live.energy / live.maxEnergy) * 100}%` }} />

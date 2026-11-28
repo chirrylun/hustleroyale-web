@@ -174,7 +174,7 @@ export function Arena({
   return (
     <div
       ref={root}
-      className={clsx("relative aspect-[2/1] touch-manipulation select-none overflow-hidden bg-ink", full ? "w-[min(100vw,200dvh)]" : "pixel-box w-full", stopped && "arena-hitstop", canMove && "cursor-pointer")}
+      className={clsx("relative aspect-[2/1] touch-manipulation select-none overflow-hidden bg-ink", full ? "w-[min(100vw,200dvh)] portrait:aspect-[4/3]" : "pixel-box w-full", stopped && "arena-hitstop", canMove && "cursor-pointer")}
       role="group"
       aria-label="The arena"
       onPointerDown={ground}
