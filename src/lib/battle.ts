@@ -1,6 +1,6 @@
 "use client";
 
-import { artOf } from "@/lib/skill-art";
+import { artOf, clipOf, clipFrames } from "@/lib/skill-art";
 import type { FxSheet } from "@/lib/sprites/designs";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { getGameSocket } from "@/lib/socket";
@@ -183,7 +183,7 @@ type StartAck = { ok: true; matchId: string } | { ok: false; error: StartError }
 
 /* ---------------------------------------------------------------- live view state */
 
-export type FxKind = "lunge" | "hurt" | "heal" | "shield" | "dead" | "cast" | null;
+export type FxKind = "lunge" | "hurt" | "heal" | "shield" | "dead" | "cast" | "charge" | null;
 
 export interface LiveUnit {
   id: string;
@@ -204,7 +204,7 @@ export interface LiveUnit {
   /** Battle-clock time until which the fighter is slipping out of sight (Vanish, Shadow Step, Dodge). */
   hiddenUntil: number;
   /** `n` changes on every effect so the CSS animation restarts. */
-  fx: { kind: FxKind; n: number };
+  fx: { kind: FxKind; n: number; /** Charge distance, as a percentage of the fighter box. */ dx?: number };
   /** The skill this fighter used last and when (battle clock), so heals, shields and buffs can show that skill's art. */
   lastSkill?: { name: string; t: number };
 }
@@ -222,7 +222,9 @@ export interface FloatText {
 /** Short-lived visuals: danger zones, explosions and shots. */
 export interface Effect {
   id: number;
-  kind: "zone" | "burst" | "shot" | "vfx";
+  kind: "zone" | "burst" | "shot" | "vfx" | "clip" | "beam";
+  /** Frame-strip animation for "clip" and "beam" effects, and projectile flights (frames [from, from+count)). */
+  clip?: { key: string; frames: number; from: number; count: number; h: number; ground?: boolean; loop?: boolean };
   /** Skill-effect animation (sheet + row) for "vfx" impacts and for shot projectiles. */
   fx?: { sheet: FxSheet; row: number; size?: number; ground?: boolean };
   /** Wait this long before showing (a hit that lands when the shot arrives). */
@@ -354,11 +356,11 @@ function applyEvents(view: BattleView, events: BattleEvent[], now: number): Batt
   const stances = { ...view.stances };
   const meta = (id: string) => view.metas.find((m) => m.id === id);
 
-  const touch = (id: string, patch: Partial<LiveUnit>, fx?: FxKind) => {
+  const touch = (id: string, patch: Partial<LiveUnit>, fx?: FxKind, dx?: number) => {
     const u = units[id];
     if (!u) return undefined;
     const bump = fx !== undefined && !(u.fx.kind === "dead" && fx !== "dead");
-    units[id] = { ...u, ...patch, fx: bump ? { kind: fx, n: u.fx.n + 1 } : u.fx };
+    units[id] = { ...u, ...patch, fx: bump ? { kind: fx, n: u.fx.n + 1, dx } : u.fx };
     return units[id];
   };
   const say = (id: string, text: string, kind: FloatText["kind"]) => {
@@ -375,7 +377,9 @@ function applyEvents(view: BattleView, events: BattleEvent[], now: number): Batt
   /** Did this fighter use a skill with its own art a moment ago? Then that art replaces the generic effect. */
   const recentArt = (id: string | undefined, t: number) => {
     const last = id ? units[id]?.lastSkill : undefined;
-    return last && t - last.t < 900 ? artOf(last.name) : undefined;
+    if (!last || t - last.t >= 900) return undefined;
+    // Clip skills draw their own heal/buff art, so the generic effect stays out of the way.
+    return clipOf(last.name) ? ({ icon: "", hit: { sheet: "support", row: 0 } } as NonNullable<ReturnType<typeof artOf>>) : artOf(last.name);
   };
   const bigShake = (power: number) => {
     shake = { n: shake.n + 1, power: Math.max(power, shake.power > 0 && shake.n === view.shake.n ? shake.power : 0) };
@@ -398,14 +402,54 @@ function applyEvents(view: BattleView, events: BattleEvent[], now: number): Batt
         const cooldownEnds = [...u.cooldownEnds];
         cooldownEnds[e.skillIndex] = e.t + estimateCooldown(skill.cooldownMs, actor.spd);
         const melee = skill.range <= MELEE_RANGE;
+        const clip = clipOf(skill.name);
+        const target = units[e.targetIds[0] ?? ""];
+        // How the fighter moves: charge skills run at the target, shadow moves slip through or hop back,
+        // buffs and auras stand still and cast, and plain swings lunge.
+        const sgn = target ? Math.sign(target.x - u.x) || 1 : 1;
+        const gap = target ? Math.abs(target.x - u.x) : 0;
+        const BOX = 2 * 1.2 * 2.3;
+        let anim: FxKind | undefined;
+        let dx: number | undefined;
+        if (clip?.move === "charge") { anim = "charge"; dx = (sgn * Math.max(gap * 0.75, 2)) / BOX * 100; }
+        else if (clip?.move === "through") { anim = "charge"; dx = (sgn * (gap + 2.4)) / BOX * 100; }
+        else if (clip?.move === "back") { anim = "charge"; dx = (-sgn * 3.2) / BOX * 100; }
+        else if (skill.kind === "damage" && melee) anim = "lunge";
+        else anim = "cast";
         touch(
           e.actorId,
           { cooldownEnds, energy: Math.max(0, u.energy - skill.staminaCost), windupUntil: 0, lastSkill: { name: skill.name, t: e.t }, ...(HIDE_MS[skill.name] ? { hiddenUntil: e.t + HIDE_MS[skill.name]! } : {}) },
-          skill.kind === "damage" && melee ? "lunge" : skill.kind === "damage" || skill.kind === "heal" ? "cast" : undefined,
+          anim,
+          dx,
         );
-        // Ranged hits and heals fly across the arena. Telegraphed attacks get their own zone effect instead.
-        const target = units[e.targetIds[0] ?? ""];
         const art = artOf(skill.name);
+        const fr = clip ? clipFrames(clip.key) : undefined;
+        if (clip && fr && !skill.telegraphMs) {
+          const clipFx = (from: number, count: number, extra: Partial<NonNullable<Effect["clip"]>> = {}) => ({ key: clip.key, frames: fr.frames, from, count, h: clip.h, ground: clip.ground, ...extra });
+          const ms = (count: number) => Math.min(1400, Math.max(520, count * 80));
+          const lag = clip.lag ?? (skill.kind === "damage" && melee ? 160 : 0);
+          if (clip.where === "caster") {
+            addEffect({ kind: "clip", x: u.x, y: u.y, tone: "physical", side: actor.side, clip: clipFx(0, fr.frames), durationMs: ms(fr.frames), flip: !!target && target.x < u.x });
+          } else if (clip.where === "beam" && target) {
+            addEffect({ kind: "beam", x: u.x, y: u.y, x2: target.x, y2: target.y, tone: "physical", side: actor.side, clip: clipFx(0, fr.frames), durationMs: ms(fr.frames) });
+          } else if (clip.where === "projectile" && target) {
+            const travel = clip.travel ?? Math.ceil(fr.frames / 3);
+            const flight = Math.min(700, Math.max(300, Math.hypot(target.x - u.x, (target.y - u.y) * 2) * 26));
+            addEffect({ kind: "shot", x: u.x, y: u.y, x2: target.x, y2: target.y, durationMs: flight, tone: "magical", side: actor.side, clip: clipFx(0, travel, { loop: true }) });
+            for (const id of e.targetIds.slice(0, 6)) {
+              const to = units[id];
+              if (to) addEffect({ kind: "clip", x: to.x, y: to.y, tone: "physical", side: actor.side, clip: clipFx(travel, fr.frames - travel), durationMs: ms(fr.frames - travel), delayMs: flight, flip: to.x < u.x });
+            }
+          } else {
+            for (const id of e.targetIds.slice(0, 6)) {
+              const to = units[id];
+              if (to) addEffect({ kind: "clip", x: to.x, y: to.y, tone: "physical", side: actor.side, clip: clipFx(0, fr.frames), durationMs: ms(fr.frames), delayMs: lag, flip: to.x < u.x });
+            }
+          }
+          log = e.skillIndex === 0 ? `${actor.name} attacks` : `${actor.name} uses ${skill.name}`;
+          break;
+        }
+        // Ranged hits and heals fly across the arena. Telegraphed attacks get their own zone effect instead.
         const shot = art?.shot !== undefined ? art.shot : shotArt(skill.name, actor.role, skill.kind, skill.damageType);
         if (!melee && !skill.telegraphMs && target && shot && (skill.kind === "damage" || skill.kind === "heal")) {
           addEffect({
@@ -517,7 +561,12 @@ function applyEvents(view: BattleView, events: BattleEvent[], now: number): Batt
       case "summon": {
         const u = units[e.unitId];
         if (u) units[e.unitId] = { ...u, x: e.x, y: e.y, alive: true, hp: Math.max(1, u.hp || 1), fx: { kind: null, n: u.fx.n + 1 } };
-        vfx(e.unitId, { sheet: "dark", row: 2, size: 1.4, ground: true }, 700);
+        {
+          const su = units[e.unitId];
+          const sf = clipFrames("raise_skeleton");
+          if (su && sf) addEffect({ kind: "clip", x: su.x, y: su.y, tone: "physical", side: meta(e.unitId)?.side ?? 1, clip: { key: "raise_skeleton", frames: sf.frames, from: 0, count: sf.frames, h: 6.5, ground: true }, durationMs: 1100 });
+          else vfx(e.unitId, { sheet: "dark", row: 2, size: 1.4, ground: true }, 700);
+        }
         log = `${meta(e.ownerId)?.name ?? "A fighter"} raises a skeleton`;
         break;
       }

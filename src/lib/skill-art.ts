@@ -1,4 +1,5 @@
 import type { FxSheet } from "@/lib/sprites/designs";
+import manifest from "@/lib/fx-manifest.json";
 
 /*
  * The look of every skill: the icon in menus and the animations in a fight.
@@ -89,3 +90,67 @@ const NODE_ICON: [RegExp, string][] = [[/^Haste\b/, "haste"], [/^Might\b/, "boos
 /** The menu icon for a skill: its own, or one by kind. */
 export const iconOf = (name: string, kind?: string | null): string =>
   SKILL_ART[name]?.icon ?? NODE_ICON.find(([re]) => re.test(name))?.[1] ?? (kind ? KIND_ICON[kind] : undefined) ?? "boost";
+
+/*
+ * Frame-strip clips (/fx/<key>.png): variable-length animations that play smoothly instead of flashing.
+ *   caster      plays on the caster (auras, buffs, dashes)
+ *   target      plays on each target when the skill lands
+ *   projectile  the first `travel` frames loop while it flies, the rest play on the target
+ *   beam        stretched from the caster to the target (hooks, chains)
+ * `h` is the drawn height in arena units (a fighter is about 5.5). `ground` anchors at the feet.
+ * `move`: the caster charges at the target, dashes through them, or hops back.
+ */
+export interface ClipDef {
+  key: string;
+  where: "caster" | "target" | "projectile" | "beam";
+  h: number;
+  ground?: boolean;
+  travel?: number;
+  move?: "charge" | "through" | "back";
+  /** Extra delay before the clip appears on the target (a charge needs to arrive first). */
+  lag?: number;
+}
+export const clipFrames = (key: string) => (manifest as Record<string, { frames: number; w: number; h: number }>)[key];
+
+export const CLIPS: Record<string, ClipDef> = {
+  Stab: { key: "quick_stab", where: "target", h: 5 },
+  "Quick Stab": { key: "quick_stab", where: "target", h: 5 },
+  Slash: { key: "backstab", where: "target", h: 4.5 },
+  Backstab: { key: "backstab", where: "target", h: 4.5 },
+  "Holy Strike": { key: "divine_light", where: "target", h: 7, ground: true },
+  "Power Slam": { key: "power_slam", where: "target", h: 4.5, ground: true, move: "charge", lag: 220 },
+  "Shield Bash": { key: "shield_bash", where: "target", h: 5, move: "charge", lag: 220 },
+  "Danfo Hook": { key: "danfo_hook", where: "beam", h: 4 },
+  "Shadow Step": { key: "shadow_step", where: "caster", h: 6, move: "through" },
+  "Pin Shot": { key: "pin_shot", where: "target", h: 8, ground: true },
+  Volley: { key: "volley", where: "target", h: 8, ground: true },
+  "Poison Arrow": { key: "poison_arrow", where: "projectile", h: 5, travel: 6 },
+  "Basic Bolt": { key: "basic_bolt", where: "projectile", h: 5, travel: 6 },
+  "Dark Bolt": { key: "dark_bolt", where: "projectile", h: 5.5, travel: 6 },
+  "Arc Lightning": { key: "arc_lightning", where: "target", h: 9, ground: true },
+  "Generator Blast": { key: "generator_blast", where: "projectile", h: 3.5, travel: 3 },
+  "Sonic Note": { key: "sonic_note", where: "projectile", h: 5, travel: 6 },
+  "Soul Drain": { key: "soul_drain", where: "target", h: 6 },
+  Hush: { key: "weaken", where: "target", h: 7 },
+  Curse: { key: "weaken", where: "target", h: 7 },
+  Weaken: { key: "weaken", where: "target", h: 7 },
+  "First Aid": { key: "basic_heal", where: "target", h: 5.5 },
+  "Basic Heal": { key: "basic_heal", where: "target", h: 5.5 },
+  "Heal Pulse": { key: "heal_pulse", where: "target", h: 7 },
+  Renewal: { key: "renewal", where: "target", h: 7 },
+  Purify: { key: "purify", where: "target", h: 3, ground: true },
+  "Lay on Hands": { key: "lay_on_hands", where: "target", h: 6.5 },
+  "Group Blessing": { key: "group_blessing", where: "target", h: 6, ground: true },
+  "Divine Light": { key: "divine_light", where: "target", h: 8, ground: true },
+  "Shield Wall": { key: "shield_wall", where: "caster", h: 6.5 },
+  Aegis: { key: "shield_wall", where: "caster", h: 6.5 },
+  Fortress: { key: "fortress", where: "caster", h: 5, ground: true },
+  Taunt: { key: "taunt", where: "caster", h: 4, ground: true },
+  "Rally Cry": { key: "war_song", where: "caster", h: 7 },
+  Dirge: { key: "dirge", where: "caster", h: 7, ground: true },
+  "War Song": { key: "war_song", where: "caster", h: 7 },
+  "Quickstep Tune": { key: "quickstep_tune", where: "caster", h: 6, ground: true },
+  Vanish: { key: "vanish", where: "caster", h: 6.5 },
+  Dodge: { key: "shadow_step", where: "caster", h: 5, move: "back" },
+};
+export const clipOf = (name: string): ClipDef | undefined => CLIPS[name];

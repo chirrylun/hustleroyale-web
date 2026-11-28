@@ -4,7 +4,9 @@ import clsx from "clsx";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { ArenaBackdrop } from "@/components/home/ArenaBackdrop";
 import { FighterSprite } from "@/components/sprites/FighterSprite";
+import { clipFrames } from "@/lib/skill-art";
 import { FxSprite } from "@/components/sprites/FxSprite";
+import { ClipSprite } from "@/components/sprites/ClipSprite";
 import { BLINK_MS } from "@/lib/battle";
 import { bossScale } from "@/lib/sprites/designs";
 import type { BattleView, Effect, FloatText, LiveUnit, Phase, Side, UnitMeta } from "@/lib/battle";
@@ -40,10 +42,12 @@ const textColor: Record<FloatText["kind"], string> = {
 
 const ACTION: Record<string, "attack" | "cast" | "hurt"> = { lunge: "attack", cast: "cast", hurt: "hurt" };
 
-function fxClass(u: LiveUnit, side: Side) {
+function fxClass(u: LiveUnit, facingLeft: boolean) {
   switch (u.fx.kind) {
     case "lunge":
-      return side === 1 ? "fx-lunge-r" : "fx-lunge-l";
+      return facingLeft ? "fx-lunge-l" : "fx-lunge-r";
+    case "charge":
+      return "fx-charge";
     case "hurt":
       return "fx-hurt";
     case "heal":
@@ -219,6 +223,13 @@ export function Arena({
           const charging = live.alive && view.timeMs < live.windupUntil;
           const hidden = live.alive && view.timeMs < live.hiddenUntil;
           const blinking = live.alive && !hidden && live.hiddenUntil > 0 && view.timeMs - live.hiddenUntil < BLINK_MS;
+          // Always face whoever you are fighting: the nearest living enemy.
+          let foe: LiveUnit | undefined;
+          for (const o of ordered) {
+            if (o.meta.side === meta.side || !o.live.alive) continue;
+            if (!foe || Math.abs(o.live.x - live.x) < Math.abs(foe.x - live.x)) foe = o.live;
+          }
+          const facingLeft = foe ? foe.x < live.x : meta.side === 2;
           const walking = live.alive && !stunned && !charging && view.timeMs < live.walkUntil;
           const body = (
             <>
@@ -239,13 +250,13 @@ export function Arena({
                   ★ ★
                 </span>
               )}
-              <div className={clsx("origin-bottom", fxClass(live, meta.side))} key={live.fx.n}>
+              <div className={clsx("origin-bottom", fxClass(live, facingLeft))} key={live.fx.n} style={live.fx.kind === "charge" ? ({ "--cdx": `${live.fx.dx ?? 0}%` } as CSSProperties) : undefined}>
                 <div className={clsx(live.alive && charging && !stunned && "sprite-charge", stunned && "sprite-stunned", hidden && "sprite-hidden", blinking && "sprite-blink")}>
                   <div style={{ width: `${bossScale(meta.spriteKey) * 100}%`, marginLeft: `${(1 - bossScale(meta.spriteKey)) * 50}%` }}>
                   <FighterSprite
                     spriteKey={meta.spriteKey}
                     role={meta.role}
-                    flip={meta.side === 2}
+                    flip={facingLeft}
                     rest={stunned ? "stun" : charging ? "windup" : walking ? "walk" : "idle"}
                     action={live.alive ? ACTION[live.fx.kind ?? ""] ?? null : null}
                     actionKey={live.fx.n}
@@ -368,6 +379,50 @@ function Obstacle({ o, arena }: { o: BattleView["obstacles"][number]; arena: { w
 
 function EffectView({ f, arena }: { f: Effect; arena: { w: number; h: number } }) {
   const color = f.tone === "magical" ? "rgba(65,166,246,0.9)" : f.tone === "heal" ? "rgba(167,240,112,0.95)" : "rgba(244,244,244,0.95)";
+  if (f.kind === "clip" && f.clip) {
+    const fr = clipFrames(f.clip.key);
+    const asp = fr ? fr.w / fr.h : 1;
+    const hw = (f.clip.h * asp) / arena.w;
+    return (
+      <ClipSprite
+        k={f.clip.key}
+        from={f.clip.from}
+        count={f.clip.count}
+        ms={f.durationMs}
+        delay={f.delayMs}
+        className="pointer-events-none absolute z-[41]"
+        style={{
+          left: `${toLeft(f.x, arena.w)}%`,
+          top: `${toTop(f.y, arena.h)}%`,
+          width: `${hw * 100}%`,
+          transform: `translate(-50%, ${f.clip.ground ? "-78%" : "-95%"}) ${f.flip ? "scaleX(-1)" : ""}`,
+        }}
+      />
+    );
+  }
+  if (f.kind === "beam" && f.clip) {
+    const fr = clipFrames(f.clip.key);
+    const dist = Math.hypot(f.x2 - f.x, f.y2 - f.y);
+    const midX = (f.x + f.x2) / 2;
+    const midY = (f.y + f.y2) / 2;
+    return (
+      <ClipSprite
+        k={f.clip.key}
+        from={0}
+        count={f.clip.count}
+        ms={f.durationMs}
+        className="pointer-events-none absolute z-[42]"
+        style={{
+          left: `${toLeft(midX, arena.w)}%`,
+          top: `calc(${toTop(midY, arena.h)}% - 2.2rem)`,
+          width: `${(Math.max(dist, 2) / arena.w) * 100}%`,
+          aspectRatio: fr ? `${fr.w * 2.2} / ${fr.h}` : undefined,
+          backgroundSize: `${(fr?.frames ?? 1) * 100}% 100%`,
+          transform: `translate(-50%, -50%) ${f.x2 < f.x ? "scaleX(-1)" : ""}`,
+        }}
+      />
+    );
+  }
   if (f.kind === "vfx" && f.fx) {
     return (
       <FxSprite
@@ -407,6 +462,15 @@ function EffectView({ f, arena }: { f: Effect; arena: { w: number; h: number } }
     "--x2": `${toLeft(f.x2, arena.w)}%`,
     "--y2": `calc(${toTop(f.y2, arena.h)}% - 2.2rem)`,
   } as CSSProperties;
+  if (f.clip) {
+    const fr = clipFrames(f.clip.key);
+    const asp = fr ? fr.w / fr.h : 1;
+    return (
+      <span className="shot pointer-events-none absolute z-[42] block -translate-x-1/2 -translate-y-1/2" style={{ ...shotStyle, width: `${((f.clip.h * asp) / arena.w) * 100}%` }} aria-hidden="true">
+        <ClipSprite k={f.clip.key} from={f.clip.from} count={f.clip.count} ms={420} loop style={{ width: "100%", transform: f.x2 < f.x ? "scaleX(-1)" : undefined }} />
+      </span>
+    );
+  }
   if (f.fx) {
     return (
       <span className="shot pointer-events-none absolute z-[42] block -translate-x-1/2 -translate-y-1/2" style={{ ...shotStyle, width: `${((2.2 * (f.fx.size ?? 1)) / arena.w) * 100}%`, minWidth: `${1.75 * (f.fx.size ?? 1)}rem` }} aria-hidden="true">

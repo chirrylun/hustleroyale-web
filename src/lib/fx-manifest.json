@@ -1,0 +1,157 @@
+{
+ "arc_lightning": {
+  "frames": 12,
+  "w": 288,
+  "h": 244
+ },
+ "generator_blast": {
+  "frames": 7,
+  "w": 288,
+  "h": 96
+ },
+ "pin_shot": {
+  "frames": 10,
+  "w": 148,
+  "h": 288
+ },
+ "backstab": {
+  "frames": 10,
+  "w": 288,
+  "h": 114
+ },
+ "danfo_hook": {
+  "frames": 8,
+  "w": 288,
+  "h": 184
+ },
+ "quickstep_tune": {
+  "frames": 16,
+  "w": 288,
+  "h": 231
+ },
+ "dark_bolt": {
+  "frames": 18,
+  "w": 279,
+  "h": 288
+ },
+ "dirge": {
+  "frames": 8,
+  "w": 288,
+  "h": 268
+ },
+ "divine_light": {
+  "frames": 12,
+  "w": 288,
+  "h": 270
+ },
+ "group_blessing": {
+  "frames": 9,
+  "w": 288,
+  "h": 240
+ },
+ "renewal": {
+  "frames": 11,
+  "w": 40,
+  "h": 288
+ },
+ "heal_pulse": {
+  "frames": 12,
+  "w": 133,
+  "h": 288
+ },
+ "basic_heal": {
+  "frames": 12,
+  "w": 271,
+  "h": 288
+ },
+ "volley": {
+  "frames": 8,
+  "w": 288,
+  "h": 248
+ },
+ "quick_stab": {
+  "frames": 12,
+  "w": 254,
+  "h": 288
+ },
+ "basic_bolt": {
+  "frames": 18,
+  "w": 288,
+  "h": 288
+ },
+ "fortress": {
+  "frames": 11,
+  "w": 288,
+  "h": 157
+ },
+ "vanish": {
+  "frames": 16,
+  "w": 215,
+  "h": 288
+ },
+ "weaken": {
+  "frames": 10,
+  "w": 54,
+  "h": 288
+ },
+ "poison_arrow": {
+  "frames": 18,
+  "w": 288,
+  "h": 262
+ },
+ "purify": {
+  "frames": 18,
+  "w": 288,
+  "h": 100
+ },
+ "lay_on_hands": {
+  "frames": 15,
+  "w": 203,
+  "h": 288
+ },
+ "shadow_step": {
+  "frames": 15,
+  "w": 249,
+  "h": 288
+ },
+ "raise_skeleton": {
+  "frames": 16,
+  "w": 138,
+  "h": 288
+ },
+ "sonic_note": {
+  "frames": 17,
+  "w": 288,
+  "h": 286
+ },
+ "soul_drain": {
+  "frames": 13,
+  "w": 288,
+  "h": 245
+ },
+ "taunt": {
+  "frames": 15,
+  "w": 288,
+  "h": 139
+ },
+ "war_song": {
+  "frames": 15,
+  "w": 185,
+  "h": 288
+ },
+ "power_slam": {
+  "frames": 10,
+  "w": 288,
+  "h": 107
+ },
+ "shield_bash": {
+  "frames": 10,
+  "w": 288,
+  "h": 140
+ },
+ "shield_wall": {
+  "frames": 10,
+  "w": 209,
+  "h": 288
+ }
+}
