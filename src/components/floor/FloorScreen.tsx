@@ -1605,11 +1605,10 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
             <div className="pixel-box card-reveal w-full max-w-sm bg-night p-5 text-center">
                 <>
                   <FirstTip tip="wipe" title="Your party was wiped out" when={state === "lost"}>
-                    <p>It happens to everyone. Next time you can:</p>
+                    <p>It happens to everyone. Next time:</p>
                     <p>• Ask other players in the chat for help.</p>
-                    <p>• Use a Revive Potion to bring a fallen fighter back.</p>
-                    <p>• Every fighter loses some experience when the whole party goes down, and a fighter can drop at most one level. Floor 1 and the training field are safe.</p>
-                    <p className="text-steel">Revive potions are coming soon.</p>
+                    <p>• Use a Revive Potion to bring a fighter back.</p>
+                    <p>• When the whole party falls, each fighter loses some XP (at most one level). Floor 1 and training are safe.</p>
                   </FirstTip>
                   <h2 className="mb-2 text-3xl uppercase text-ember">Party down</h2>
                   <p className="mb-3 text-xl text-paper">Your fighters were beaten. Rest up and try again.</p>

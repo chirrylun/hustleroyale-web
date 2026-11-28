@@ -52,7 +52,7 @@ export function GuildScreen({ username, coins, level, fighters: dbFighters, tuto
   const pickUp = (id: string) => {
     setPos(id, null, null);
     setCarry(id);
-    void createClient().rpc("guild_unplace", { p_id: id });
+    void createClient().rpc("guild_unplace", { p_id: id }).then(() => undefined);
   };
   const [step, setStep] = useState(tutorialStep);
   const [panel, setPanel] = useState<"jobs" | "adventure" | "party" | null>(enterFloor >= 1 && enterFloor <= floorUnlocked && tutorialStep >= 6 ? "party" : null);
