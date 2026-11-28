@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getChatSocket } from "@/lib/socket";
 import { partyActions, releaseSocial, retainSocial, useSocial, type TappedPlayer } from "@/lib/social";
@@ -168,10 +169,22 @@ export function ChatDock() {
     });
   };
 
+  // The icon stays out of the way: no fights or training, and it tucks away while any menu is open.
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    const look = () => setMenuOpen(!!document.querySelector('[role="dialog"], [aria-modal="true"], [data-modal]'));
+    look();
+    const mo = new MutationObserver(look);
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, []);
+  const quiet = /^\/(arena\/fight|training|training-ground)(\/|$)/.test(pathname ?? "");
   if (status === "off") return null;
   const dot = social.invites.length > 0 ? "bg-leaf" : unread.whisper > 0 ? "bg-ember" : unread.world + unread.room + unread.party > 0 ? "bg-gold" : "";
   const total = unread.world + unread.room + unread.party + unread.whisper + social.invites.length;
   const tabs = TABS.filter((t) => t.id !== "party" || social.party);
+  const hideIcon = (quiet || menuOpen) && !open;
   const chatOpen = open && view === "chat", partyOpen = open && view === "party", playerOpen = open && view === "player";
 
   return (
@@ -182,7 +195,7 @@ export function ChatDock() {
         <button type="button" onClick={() => { setBanner(null); toggleParty(); }} className="pixel-btn shrink-0 bg-leaf px-2 py-0.5 text-sm uppercase text-ink">View</button>
       </div>
     )}
-    <div ref={root} className="pointer-events-none fixed right-2 top-2 z-[9650] flex flex-col items-end gap-1 pt-[env(safe-area-inset-top)] short:top-1">
+    <div ref={root} className={`pointer-events-none fixed right-2 top-2 z-[9650] flex-col items-end gap-1 pt-[env(safe-area-inset-top)] short:top-1 ${hideIcon ? "hidden" : "flex"}`}>
       <button
         type="button" onClick={toggle} aria-label={chatOpen ? "Close chat" : total ? `Open chat, ${total} unread` : "Open chat"} aria-expanded={chatOpen}
         className={`pointer-events-auto pixel-box relative flex h-10 w-10 items-center justify-center ${chatOpen ? "bg-gold text-ink" : "bg-night/95 text-paper"} short:h-9 short:w-9`}

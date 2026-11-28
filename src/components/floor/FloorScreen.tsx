@@ -7,12 +7,12 @@ import { useEffect, useMemo, useReducer, useRef, useState, type PointerEvent } f
 import { PixelButton } from "@/components/pixel/PixelButton";
 import { FighterSprite } from "@/components/sprites/FighterSprite";
 import { FX_COLS, FX_ROWS, mobScale } from "@/lib/sprites/designs";
-import { artOf, type FxArt } from "@/lib/skill-art";
+import { artOf, clipOf, clipFrames, type FxArt } from "@/lib/skill-art";
 import { playSkill, skillSoundUrl, warmSounds } from "@/lib/sfx";
 import { loadFighters, xpRequired, type GuildFighter } from "@/lib/guild";
 import type { EquippedSkill } from "@/lib/starter-pack";
 import { findPath, buildNav, clearLine, nearestRoomy, nearestWalkable, roomy, walkable, standable, type Pt } from "@/lib/guild-nav";
-import type { Stance } from "@/lib/battle";
+import { HIDE_MS, type Stance } from "@/lib/battle";
 import { clearExpedition, partySig, readExpedition, writeExpedition } from "@/lib/world/expedition";
 import { MELEE_REACH, RECOVER_ABOVE, RECOVER_BELOW, engagement, kitOf } from "@/lib/world/roles";
 import { RULES, START_MOVING, STANCES, STOP_MOVING, STROLL_SPEED, arriveEase, strollGoal } from "@/lib/world/stance";
@@ -101,7 +101,7 @@ const toFSkill = (s: EquippedSkill): FSkill => {
 };
 
 const makeAg = (side: Ag["side"], p: Partial<Ag> & Pick<Ag, "id" | "sprite" | "name" | "level" | "x" | "y" | "hp" | "atk" | "def" | "kind">): Ag => ({
-  role: "dps", xp: 0, max: p.hp, magic: 0, skills: [], en: 0, maxEn: 0, regen: 0, gcd: 0, shield: 0, shieldUntil: 0, buffUntil: 0, weakUntil: 0, dodge: 0, path: [], target: null, cd: 0, repath: 0, dead: false, boss: false, held: false, provoked: false,
+  role: "dps", xp: 0, max: p.hp, magic: 0, skills: [], en: 0, maxEn: 0, regen: 0, gcd: 0, shield: 0, shieldUntil: 0, buffUntil: 0, weakUntil: 0, dodge: 0, hiddenUntil: 0, path: [], target: null, cd: 0, repath: 0, dead: false, boss: false, held: false, provoked: false,
   look: { rest: "idle", flip: false, act: null, n: 0 }, side,
   slot: 0, speedMul: 1, nudgeAt: -1, nudging: false, delay: 0, sway: [0, 0], swayAt: 0, angle: Math.random() * Math.PI * 2, home: [p.x, p.y, 2], wanderAt: 0, born: -1e9, deadAt: 0,
   movedAt: 0, skipId: "", skipUntil: 0,
@@ -127,7 +127,7 @@ interface Ag {
   /** Fighters only: the magic stat, the equipped skills (slots 2-5), and the energy they spend. */
   magic: number; skills: FSkill[]; en: number; maxEn: number; regen: number; gcd: number;
   /** Temporary effects (times are in ms on the loop clock). */
-  shield: number; shieldUntil: number; buffUntil: number; weakUntil: number; dodge: number;
+  shield: number; shieldUntil: number; buffUntil: number; weakUntil: number; dodge: number; hiddenUntil: number;
   path: Pt[];
   target: Ag | null;
   cd: number;
@@ -589,6 +589,42 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
     setTimeout(() => d.remove(), ms + 40);
   };
 
+  /** A frame-strip skill animation drawn over the floor (see CLIPS in skill-art). */
+  const spawnClip = (key: string, from: number, count: number, x: number, y: number, o: { h: number; ground?: boolean; delay?: number; flip?: boolean; loop?: boolean; to?: [number, number]; flight?: number }) => {
+    const fr = clipFrames(key);
+    if (!fr || !world.current) return;
+    const hpx = o.h * 0.52 * S, wpx = hpx * (fr.w / fr.h), ms = o.loop ? count * 90 : Math.min(1500, Math.max(650, count * 90));
+    const pos = (i: number) => (fr.frames > 1 ? (i / (fr.frames - 1)) * 100 : 0);
+    const at = (wx: number, wy: number) => `translate(${wx * T - wpx / 2}px, ${wy * T - (o.ground ? 0.5 : 1.05) * S - hpx * (o.ground ? 0.78 : 0.5)}px)`;
+    const flip = o.flip ? " scaleX(-1)" : "";
+    const d = document.createElement("div");
+    d.className = "pointer-events-none absolute left-0 top-0 z-[9000]";
+    d.style.cssText += `;width:${wpx}px;height:${hpx}px;transform:${at(x, y)}${flip};background:url(/fx/${key}.png) ${pos(from)}% 0/${fr.frames * 100}% 100% no-repeat;image-rendering:pixelated;--from:${pos(from)}%;--to:${pos(from + count - 1)}%;opacity:${o.delay ? 0 : 1}`;
+    if (count > 1) d.style.animation = `clip ${ms}ms steps(${count}, jump-none) ${o.loop ? "infinite" : "1 forwards"}`;
+    world.current.appendChild(d);
+    if (o.delay) setTimeout(() => { d.style.opacity = "1"; }, o.delay);
+    if (o.to) {
+      const [tx, ty] = o.to, fl = o.flight ?? 300;
+      requestAnimationFrame(() => requestAnimationFrame(() => { d.style.transition = `transform ${fl}ms linear`; d.style.transform = `${at(tx, ty)}${flip}`; }));
+    }
+    setTimeout(() => d.remove(), (o.delay ?? 0) + (o.to ? o.flight ?? 300 : ms) + 60);
+  };
+  /** Plays a skill's clip for one target (or on the caster). Returns false when the skill has no clip, so the old art is used. */
+  const playClip = (name: string, from: Ag, to: Ag): boolean => {
+    const c = clipOf(name), fr = c ? clipFrames(c.key) : undefined;
+    if (!c || !fr) return false;
+    const flip = to.x < from.x;
+    if (c.where === "caster") return true; // played once on the caster by cast()
+    if (c.where === "projectile") {
+      const travel = c.travel ?? Math.ceil(fr.frames / 3), flight = Math.min(700, Math.max(300, dist(from, to) * 90));
+      spawnClip(c.key, 0, travel, from.x, from.y, { h: c.h, loop: true, to: [to.x, to.y], flight, flip });
+      spawnClip(c.key, travel, fr.frames - travel, to.x, to.y, { h: c.h, ground: c.ground, delay: flight, flip });
+    } else if (c.where === "beam") {
+      spawnClip(c.key, 0, fr.frames, (from.x + to.x) / 2, (from.y + to.y) / 2, { h: Math.max(1.5, Math.min(c.h, dist(from, to) * 0.6)), flip });
+    } else spawnClip(c.key, 0, fr.frames, to.x, to.y, { h: c.h, ground: c.ground, delay: c.lag ?? (c.move ? 200 : 140), flip });
+    return true;
+  };
+
   // Kills go to the game server, which checks them against what the floor can hold before the database pays out.
   // They are sent in order, each retried a few times so a blip in the connection can't lose one; a server that
   // restarted (no_run) is simply told about the floor again.
@@ -713,7 +749,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
         to.provoked = true;
         if (!to.target || to.target.dead) { to.target = from; to.angle = Math.atan2(to.y - from.y, to.x - from.x) + rnd(-0.8, 0.8); to.path = []; }
       }
-      spawnFx(artOf(skill)?.hit, to.x, to.y, { ms: 480 });
+      if (!playClip(skill, from, to)) spawnFx(artOf(skill)?.hit, to.x, to.y, { ms: 480 });
       to.look.act = "hurt"; to.look.n++;
       from.look.act = "attack"; from.look.n++;
       spawnText(to.x, to.y, dmg > 0 ? String(dmg) : "Blocked", from.side === "ally" ? "text-gold" : "text-ember");
@@ -753,7 +789,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
           for (const u of targets) {
             const amt = Math.max(1, Math.round(Math.max(a.magic * sk.power * 0.5, u.max * 0.15 * sk.power) * (sk.all ? 0.8 : 1)));
             u.hp = Math.min(u.max, u.hp + amt);
-            spawnFx(art?.hit ?? { sheet: "support", row: 0 }, u.x, u.y);
+            if (!playClip(sk.name, a, u)) spawnFx(art?.hit ?? { sheet: "support", row: 0 }, u.x, u.y);
             spawnText(u.x, u.y, `+${amt}`, "text-leaf");
           }
           done = true;
@@ -763,7 +799,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
           for (const u of pool) {
             u.shield = Math.max(u.shield, Math.max(5, Math.round(Math.max(a.def * sk.power * 0.5, u.max * 0.12 * sk.power))));
             u.shieldUntil = now + 6000;
-            spawnFx(art?.hit ?? { sheet: "support", row: 1 }, u.x, u.y);
+            if (!playClip(sk.name, a, u)) spawnFx(art?.hit ?? { sheet: "support", row: 1 }, u.x, u.y);
             spawnText(u.x, u.y, "Shield", "text-steel");
           }
           done = true;
@@ -771,20 +807,21 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
           const t = a.target;
           if (!t || t.dead || dist(a, t) > 1.7) continue;
           const hit = sk.area ? F.filter((f) => !f.dead && Math.hypot(f.x - t.x, f.y - t.y) < 3) : [t];
-          if (art?.shot) spawnFx(art.shot, a.x, a.y, { to: [t.x, t.y], ms: 260, loop: true });
+          if (art?.shot && !clipOf(sk.name)) spawnFx(art.shot, a.x, a.y, { to: [t.x, t.y], ms: 260, loop: true });
+          a.look.flip = t.x < a.x;
           hit.forEach((f) => hurt(a, f, now, sk.power, sk.type === "magical", sk.name));
           a.cd = Math.max(a.cd, 0.7);
           done = true;
         } else if (sk.kind === "buff") {
           if (!fighting) continue;
-          if (/dodge|vanish|step/i.test(sk.name)) a.dodge = /vanish/i.test(sk.name) ? 2 : 1;
-          else { friends.forEach((u) => { u.buffUntil = now + 8000; }); if (!art?.cast) friends.forEach((u) => spawnFx(art?.hit ?? { sheet: "support", row: 2 }, u.x, u.y)); }
+          if (/dodge|vanish|step/i.test(sk.name)) { a.dodge = /vanish/i.test(sk.name) ? 2 : 1; a.hiddenUntil = now + (HIDE_MS[sk.name] ?? 1500); }
+          else { friends.forEach((u) => { u.buffUntil = now + 8000; }); if (!art?.cast && !clipOf(sk.name)) friends.forEach((u) => spawnFx(art?.hit ?? { sheet: "support", row: 2 }, u.x, u.y)); }
           done = true;
         } else if (sk.kind === "debuff") {
           const t = a.target;
           if (!t || t.dead || dist(a, t) > 5) continue;
           const victims = sk.all ? foesNear : [t];
-          victims.forEach((f) => { spawnFx(art?.hit ?? { sheet: "support", row: 3 }, f.x, f.y); f.weakUntil = now + 8000; if (/taunt/i.test(sk.name)) { f.target = a; f.path = []; } });
+          victims.forEach((f) => { a.look.flip = f.x < a.x; if (!playClip(sk.name, a, f)) spawnFx(art?.hit ?? { sheet: "support", row: 3 }, f.x, f.y); f.weakUntil = now + 8000; if (/taunt/i.test(sk.name)) { f.target = a; f.path = []; } });
           done = true;
         }
         if (!done) continue;
@@ -793,7 +830,9 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
         a.gcd = now + 700;
         a.look.act = "attack"; a.look.n++;
         playSkill(sk.name);
-        spawnFx(art?.cast, a.x, a.y, { ms: 640 });
+        const cc = clipOf(sk.name), cf = cc ? clipFrames(cc.key) : undefined;
+        if (cc?.where === "caster" && cf) spawnClip(cc.key, 0, cf.frames, a.x, a.y, { h: cc.h, ground: cc.ground, flip: a.look.flip });
+        else spawnFx(art?.cast, a.x, a.y, { ms: 640 });
         say(sk.name, sk.kind === "heal" ? "text-leaf" : sk.kind === "damage" ? "text-gold" : "text-steel");
         return;
       }
@@ -1032,7 +1071,8 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
         if (u.arrowEl) u.arrowEl.style.display = !u.dead && aimed.has(u) ? "block" : "none";
         u.el.style.transform = `translate(${u.x * T}px, ${u.y * T}px)`;
         u.el.style.zIndex = String(depth(u.y));
-        const op = u.dead ? "0" : String(Math.min(1, (now - u.born) / 800)); // new arrivals fade in
+        const ghost = now < u.hiddenUntil ? 0.3 : 1; // slipping out of sight (Vanish, Shadow Step, Dodge)
+        const op = u.dead ? "0" : String(Math.min(1, (now - u.born) / 800) * ghost); // new arrivals fade in
         u.el.style.opacity = op;
         u.el.style.transition = u.dead ? "opacity .6s" : "";
         if (u.fx) {

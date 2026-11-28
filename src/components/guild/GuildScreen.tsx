@@ -138,7 +138,7 @@ export function GuildScreen({ username, coins, level, fighters: dbFighters, tuto
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-night">
       <Music track="guild" />
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-[250] flex flex-wrap items-start justify-between gap-2 p-2 text-xl short:text-base">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-[250] flex flex-wrap items-start justify-between gap-2 sm:justify-start sm:gap-4 p-2 text-xl short:text-base">
         <h1 className="pointer-events-auto bg-ink/80 px-2 py-0.5 text-xl uppercase text-gold short:text-base">{username}&apos;s Guild</h1>
         <p className="pointer-events-auto flex gap-3 bg-ink/80 px-2 py-0.5 text-paper">
           <span>🪙 {coins}</span>

@@ -426,7 +426,7 @@ function applyEvents(view: BattleView, events: BattleEvent[], now: number): Batt
         const fr = clip ? clipFrames(clip.key) : undefined;
         if (clip && fr && !skill.telegraphMs) {
           const clipFx = (from: number, count: number, extra: Partial<NonNullable<Effect["clip"]>> = {}) => ({ key: clip.key, frames: fr.frames, from, count, h: clip.h, ground: clip.ground, ...extra });
-          const ms = (count: number) => Math.min(1400, Math.max(520, count * 80));
+          const ms = (count: number) => Math.min(1500, Math.max(650, count * 90));
           const lag = clip.lag ?? (skill.kind === "damage" && melee ? 160 : 0);
           if (clip.where === "caster") {
             addEffect({ kind: "clip", x: u.x, y: u.y, tone: "physical", side: actor.side, clip: clipFx(0, fr.frames), durationMs: ms(fr.frames), flip: !!target && target.x < u.x });

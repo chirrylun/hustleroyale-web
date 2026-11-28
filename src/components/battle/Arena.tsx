@@ -467,7 +467,7 @@ function EffectView({ f, arena }: { f: Effect; arena: { w: number; h: number } }
     const asp = fr ? fr.w / fr.h : 1;
     return (
       <span className="shot pointer-events-none absolute z-[42] block -translate-x-1/2 -translate-y-1/2" style={{ ...shotStyle, width: `${((f.clip.h * asp) / arena.w) * 100}%` }} aria-hidden="true">
-        <ClipSprite k={f.clip.key} from={f.clip.from} count={f.clip.count} ms={420} loop style={{ width: "100%", transform: f.x2 < f.x ? "scaleX(-1)" : undefined }} />
+        <ClipSprite k={f.clip.key} from={f.clip.from} count={f.clip.count} ms={f.clip.count * 90} loop style={{ width: "100%", transform: f.x2 < f.x ? "scaleX(-1)" : undefined }} />
       </span>
     );
   }
