@@ -276,6 +276,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
   const router = useRouter();
   const [askBack, setAskBack] = useState(false);
   const [askNext, setAskNext] = useState(false);
+  const [askLair, setAskLair] = useState(false);
   /** The lair's boss is down: the way out opens. */
   const [bossDown, setBossDown] = useState(false);
   // The training field: how far along the tutorial is, who the player is talking to.
@@ -298,7 +299,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
   /** The party's best level, which colours the level tags over monsters; rises when someone levels up. */
   const [partyLvl, setPartyLvl] = useState(() => Math.max(1, ...fighters.filter((f) => f.team_slot > 0).map((f) => f.level)));
   const [, rerender] = useReducer((n: number) => n + 1, 0);
-  const progress = useRef({ kills: 0, boss: false, gate: false as false | "back" | "next", unlocked: false, next: 0, heading: 0, anchor: [0, 0] as Pt, strollAt: 0, strolling: false, left: false, npc: null as TrainingNpc | null });
+  const progress = useRef({ kills: 0, boss: false, gate: false as false | "back" | "next" | "lair", unlocked: false, next: 0, heading: 0, anchor: [0, 0] as Pt, strollAt: 0, strolling: false, left: false, npc: null as TrainingNpc | null });
   const [stance, setStanceState] = useState<Stance>("neutral");
   const stanceRef = useRef<Stance>("neutral");
   const [bagOpen, setBagOpen] = useState(false);
@@ -434,7 +435,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
     allies.current = order.map(({ f }, slot) => {
       const off = formationOffset(slot, order.length, 0, 1);
       // Beside the light, never inside it: by the white pillar when coming up, by the golden one when coming back down.
-      const at = clearOfLight(nav, fromAbove ? [floor.exit[0] + (isBossFloor(floor.n) ? 2.6 : 0), floor.exit[1] + 0.9] : [floor.start[0], floor.start[1] + 0.9], fromAbove ? -1 : 1, off);
+      const at = clearOfLight(nav, fromAbove ? (floor.lair && !(floorUnlocked > floor.n && floor.n < 3) ? [floor.lair[0], floor.lair[1] + 0.9] : [floor.exit[0] + (isBossFloor(floor.n) ? 2.6 : 0), floor.exit[1] + 0.9]) : [floor.start[0], floor.start[1] + 0.9], fromAbove ? -1 : 1, off);
       return makeAg("ally", {
         id: f.id, sprite: f.template.sprite_key, role: f.template.role, name: f.template.name, level: f.level, ...kitFor(f),
         x: at[0], y: at[1], xp: f.xp ?? 0, hp: f.hp, atk: f.atk, def: f.def, kind: "fighter", slot, speedMul: rnd(0.93, 1.07),
@@ -1039,9 +1040,9 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
 
         if (!A.some((a) => !a.dead)) setState("lost");
         else {
-          const gateAt = pr.gate === "next" ? { x: floor.exit[0], y: floor.exit[1] + 0.9 } : { x: floor.start[0], y: floor.start[1] + 0.9 };
+          const gateAt = pr.gate === "next" ? { x: floor.exit[0], y: floor.exit[1] + 0.9 } : pr.gate === "lair" && floor.lair ? { x: floor.lair[0], y: floor.lair[1] + 0.9 } : { x: floor.start[0], y: floor.start[1] + 0.9 };
           if (pr.gate && dist(A.find((x) => !x.dead)!, gateAt) < 2.3) {
-            if (pr.gate === "back") setAskBack(true); else setAskNext(true);
+            if (pr.gate === "back") setAskBack(true); else if (pr.gate === "lair") setAskLair(true); else setAskNext(true);
             pr.gate = false;
           }
           // Walked up to someone in the training field: they start talking.
@@ -1347,9 +1348,11 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
     const nx = floor.exit[0], ny = floor.exit[1] + 0.9;
     const onBack = !isTraining(floor.n) && Math.abs(wx - bx) < 0.9 && wy > by - 3.6 && wy < by + 0.5;
     const onNext = !isTraining(floor.n) && nextOpen && Math.abs(wx - nx) < 0.9 && wy > ny - 3.6 && wy < ny + 0.5;
-    if (!foe && (onBack || onNext)) {
-      const [gx, gy] = onNext ? [nx, ny] : [bx, by];
-      progress.current.gate = onNext ? "next" : "back";
+    const lx = floor.lair ? floor.lair[0] : -99, ly = floor.lair ? floor.lair[1] + 0.9 : -99;
+    const onLair = !!floor.lair && Math.abs(wx - lx) < 0.9 && wy > ly - 3.6 && wy < ly + 0.5;
+    if (!foe && (onBack || onNext || onLair)) {
+      const [gx, gy] = onNext ? [nx, ny] : onLair ? [lx, ly] : [bx, by];
+      progress.current.gate = onNext ? "next" : onLair ? "lair" : "back";
       const heading = Math.atan2(gy - (live[0]?.y ?? gy), gx - (live[0]?.x ?? gx));
       live.forEach((a, i) => {
         const to: Pt = nearestWalkable(nav, gx + formationOffset(i, live.length, heading, 1)[0] * 0.5, gy + 0.9);
@@ -1414,10 +1417,13 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
   const goal = trainOn ? objective(tStep, { kills: tKills, ready: allies.current.filter((a) => a.level >= 5).length, total: squad.length, potion: slots.some(Boolean), recruits, armored }) : "";
   const quest = tutorialStep === 8 && floor.n === 1;
   // A floor's gold light leads to its boss lair; the lair's leads home. The boss only counts towards a job you have taken.
-  const nextOpen = !isTraining(floor.n) && (!isBossFloor(floor.n) || bossDown);
+  // Two gold lights on a floor: the boss lair (always) and the next floor (only for players who have already won it, so it is not even drawn for the rest).
+  const inLair = isBossFloor(floor.n);
+  const nextShown = !isTraining(floor.n) && (inLair || (floor.n < 3 && floorUnlocked > floor.n));
+  const nextOpen = nextShown && (!inLair || bossDown);
   const zone = zoneOf(floor.n);
-  const nextPath = isBossFloor(floor.n) ? "/home" : `/floor/${floor.n + BOSS_BASE}`;
-  const nextName = isBossFloor(floor.n) ? "the guild" : "the boss lair";
+  const nextPath = inLair ? "/home" : `/floor/${floor.n + 1}`;
+  const nextName = inLair ? "the guild" : `Floor ${floor.n + 1}`;
   const backPath = isBossFloor(floor.n) ? `/floor/${zone}?from=above` : floor.n > 1 ? `/floor/${floor.n - 1}?from=above` : "/home";
   const backName = isBossFloor(floor.n) ? `Floor ${zone}` : floor.n > 1 ? `Floor ${floor.n - 1}` : "the guild";
 
@@ -1450,8 +1456,9 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
           <canvas ref={ground} width={floor.w * T} height={floor.h * T} className="absolute inset-0" />
           {floor.props.map((p) => {
             // The two gates are pillars of light: white leads back, green leads on (dim until the floor is clear).
-            if (p.kind === "entry" || p.kind === "exit") {
-              const label = p.kind === "entry" ? (backName === "the guild" ? "Guild" : backName) : isBossFloor(floor.n) ? "Guild" : "Boss lair";
+            if (p.kind === "exit" && !nextShown) return null;
+            if (p.kind === "entry" || p.kind === "exit" || p.kind === "lair") {
+              const label = p.kind === "entry" ? (backName === "the guild" ? "Guild" : backName) : p.kind === "lair" ? "Boss lair" : inLair ? "Guild" : `Floor ${floor.n + 1}`;
               const off = p.kind === "exit" && !nextOpen;
               return (
                 <div key={p.id}>
@@ -1588,10 +1595,23 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
           <div className="absolute inset-0 z-[9700] flex items-center justify-center bg-ink/70 p-4" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onPointerMove={(e) => e.stopPropagation()}>
             <div className="pixel-box card-reveal w-full max-w-sm bg-night p-5 text-center">
               <h2 className="mb-2 text-3xl uppercase text-gold">Go to {nextName}?</h2>
-              <p className="mb-4 text-xl text-paper">{isBossFloor(floor.n) ? "Your party will take the golden light home." : "The boss is waiting. Defeat it to unlock the next floor."}</p>
+              <p className="mb-4 text-xl text-paper">{inLair ? "Your party will take the golden light home." : "Your party will take the golden light up."}</p>
               <div className="flex flex-col gap-2">
                 <PixelButton className="w-full" onClick={() => router.push(nextPath)}>Go to {nextName}</PixelButton>
                 <PixelButton variant="ghost" className="w-full" onClick={() => setAskNext(false)}>Stay here</PixelButton>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {askLair && state === "play" && (
+          <div className="absolute inset-0 z-[9700] flex items-center justify-center bg-ink/70 p-4" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onPointerMove={(e) => e.stopPropagation()}>
+            <div className="pixel-box card-reveal w-full max-w-sm bg-night p-5 text-center">
+              <h2 className="mb-2 text-3xl uppercase text-ember">Enter the boss lair?</h2>
+              <p className="mb-4 text-xl text-paper">The boss is waiting. Defeat it to unlock the next floor.</p>
+              <div className="flex flex-col gap-2">
+                <PixelButton className="w-full" onClick={() => router.push(`/floor/${floor.n + BOSS_BASE}`)}>Enter the lair</PixelButton>
+                <PixelButton variant="ghost" className="w-full" onClick={() => setAskLair(false)}>Stay here</PixelButton>
               </div>
             </div>
           </div>
