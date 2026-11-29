@@ -11,20 +11,27 @@ import { BLINK_MS } from "@/lib/battle";
 import { bossScale } from "@/lib/sprites/designs";
 import type { BattleView, Effect, FloatText, LiveUnit, Phase, Side, UnitMeta } from "@/lib/battle";
 
-/** The street in the backdrop starts ~58% of the way down; fighters stand on that band. */
-const GROUND_TOP = 13;
-const GROUND_HEIGHT = 84;
+/** The hall picture (/arena/hall.webp, 2576x1438): fighters stand on the flagstone floor, which covers this part of it. */
+const HALL_ASPECT = 2576 / 1438;
+const GROUND_LEFT = 11;
+const GROUND_WIDTH = 78;
+const GROUND_TOP = 31;
+const GROUND_HEIGHT = 57;
+/** A sprite frame's feet sit this far down its frame (the floors use the same figure). */
+const FEET = 0.86;
 /** Must match UNIT_RADIUS on the server: a fighter is drawn exactly as wide as it collides. */
 const UNIT_RADIUS = 1.2;
 const REGULAR_WARNING_MS = 10_000;
 /** The hall is drawn at this many arena units wide for one screen; a bigger hall is bigger than the screen and the camera follows the fight. */
 const SCREEN_W = 48;
 
-const toLeft = (x: number, w: number) => (x / w) * 100;
+const toLeft = (x: number, w: number) => GROUND_LEFT + (x / w) * GROUND_WIDTH;
+/** Arena units to a share of the picture's width. */
+const wPct = (units: number, w: number) => (units / w) * GROUND_WIDTH;
 const toTop = (y: number, h: number) => GROUND_TOP + (y / h) * GROUND_HEIGHT;
 /** A circle of `r` arena units becomes an ellipse on screen because the street is drawn in perspective. */
 const ellipse = (r: number, arena: { w: number; h: number }): CSSProperties => ({
-  width: `${((2 * r) / arena.w) * 100}%`,
+  width: `${wPct(2 * r, arena.w)}%`,
   height: `${((2 * r) / arena.h) * GROUND_HEIGHT}%`,
 });
 
@@ -120,8 +127,8 @@ export function Arena({
   // screen), with the walls and floor carrying on past its edges so the picture is never stretched. The view follows the fight.
   const px = full && vp.w > 0;
   const ppu = Math.min(16, Math.max(9, vp.w / 42)); // screen pixels per arena unit
-  const worldW = arena.w * ppu;
-  const worldH = (arena.h * ppu) / (GROUND_HEIGHT / 100);
+  const worldW = (arena.w * ppu) / (GROUND_WIDTH / 100);
+  const worldH = worldW / HALL_ASPECT;
   const padX = Math.max(0, (vp.w - worldW) / 2);
   const padY = Math.max(0, (vp.h - worldH) / 2);
   const stageW = worldW + 2 * padX;
@@ -136,7 +143,6 @@ export function Arena({
   const camY = Math.min(1 - win, Math.max(0, mid(ys) - win / 2));
   const camPxX = Math.min(Math.max(0, stageW - vp.w), Math.max(0, padX + mid(xs) * worldW - vp.w / 2));
   const camPxY = Math.min(Math.max(0, stageH - vp.h), Math.max(0, padY + mid(ys) * worldH - vp.h / 2));
-  const texel = worldW / 360; // one pixel of the hall art, on screen
 
   const finale = !!view.end && phase === "fighting";
   const result = phase === "ended" ? view.end?.result : undefined;
@@ -180,7 +186,7 @@ export function Arena({
     const rect = stage.current.getBoundingClientRect();
     const fx = (e.clientX - rect.left) / rect.width;
     const fy = ((e.clientY - rect.top) / rect.height) * 100;
-    const x = Math.min(arena.w, Math.max(0, fx * arena.w));
+    const x = Math.min(arena.w, Math.max(0, ((fx * 100 - GROUND_LEFT) / GROUND_WIDTH) * arena.w));
     const y = Math.min(arena.h, Math.max(0, ((fy - GROUND_TOP) / GROUND_HEIGHT) * arena.h));
     setMarker({ x, y, n: (marker?.n ?? 0) + 1 });
     onMove(x, y);
@@ -205,7 +211,7 @@ export function Arena({
         className="absolute left-0 top-0 transition-transform duration-500 ease-out will-change-transform"
         style={
           px
-            ? { width: stageW, height: stageH, transform: `translate(${-camPxX}px, ${-camPxY}px)`, backgroundImage: "url(/arena/hall-tile.png)", backgroundSize: `${48 * texel}px ${24 * texel}px`, imageRendering: "pixelated" }
+            ? { width: stageW, height: stageH, transform: `translate(${-camPxX}px, ${-camPxY}px)`, backgroundColor: "#0d0b14" }
             : { width: `${zoom * 100}%`, height: `${zoom * 100}%`, transform: `translate(${-camX * 100}%, ${-camY * 100}%)` }
         }
       >
@@ -213,7 +219,7 @@ export function Arena({
         ref={stage}
         className={clsx("[container-type:size] transition-transform ease-out", px ? "absolute" : "absolute inset-0", finale ? "duration-[1400ms]" : "duration-300")}
         style={{
-          ...(px ? { left: padX, top: padY, width: worldW, height: worldH, backgroundImage: "url(/arena/hall.png)", backgroundSize: "100% 100%", imageRendering: "pixelated" as const } : {}),
+          ...(px ? { left: padX, top: padY, width: worldW, height: worldH, backgroundImage: "url(/arena/hall.webp)", backgroundSize: "100% 100%" } : {}),
           ...(finale && finalUnit ? { transform: "scale(1.45)", transformOrigin: `${toLeft(finalUnit.x, arena.w)}% ${toTop(finalUnit.y, arena.h) - 8}%` } : {}),
         }}
       >
@@ -289,12 +295,11 @@ export function Arena({
                     action={live.alive ? ACTION[live.fx.kind ?? ""] ?? null : null}
                     actionKey={live.fx.n}
                     tempo={0.8 + Math.min(meta.spd, 100) / 200}
-                    className="-mb-[10%]"
                   />
                   </div>
                 </div>
               </div>
-              <div className={clsx("mx-auto -mt-1.5 h-1.5 w-3/4 translate-y-[3px] rounded-full", meta.controlled ? "bg-gold/70" : "bg-black/40")} />
+              <div className={clsx("pointer-events-none absolute left-[14%] h-2 w-[72%] rounded-full", meta.controlled ? "bg-gold/70" : "bg-black/45")} style={{ bottom: `calc(${(1 - FEET) * wPct(2 * UNIT_RADIUS * 2.3, arena.w)}cqw - 0.25rem)` }} />
             </>
           );
           const common = {
@@ -304,8 +309,8 @@ export function Arena({
               clickable && "cursor-crosshair",
             ),
             style: {
-              transform: `translate3d(calc(${toLeft(live.x, arena.w)}cqw - 50%), calc(${toTop(live.y, arena.h)}cqh - 100%), 0)`,
-              width: `${((2 * UNIT_RADIUS * 2.3) / arena.w) * 100}%`,
+              transform: `translate3d(calc(${toLeft(live.x, arena.w)}cqw - 50%), calc(${toTop(live.y, arena.h)}cqh - 100% + ${(1 - FEET) * wPct(2 * UNIT_RADIUS * 2.3, arena.w)}cqw), 0)`,
+              width: `${wPct(2 * UNIT_RADIUS * 2.3, arena.w)}%`,
               minWidth: "3.5rem",
               zIndex: 10 + Math.round(live.y),
             },
@@ -410,7 +415,7 @@ function EffectView({ f, arena }: { f: Effect; arena: { w: number; h: number } }
   if (f.kind === "clip" && f.clip) {
     const fr = clipFrames(f.clip.key);
     const asp = fr ? fr.w / fr.h : 1;
-    const hw = (f.clip.h * asp) / arena.w;
+    const hw = wPct(f.clip.h * asp, arena.w) / 100;
     return (
       <ClipSprite
         k={f.clip.key}
@@ -443,7 +448,7 @@ function EffectView({ f, arena }: { f: Effect; arena: { w: number; h: number } }
         style={{
           left: `${toLeft(midX, arena.w)}%`,
           top: `calc(${toTop(midY, arena.h)}% - 2.2rem)`,
-          width: `${(Math.max(dist, 2) / arena.w) * 100}%`,
+          width: `${wPct(Math.max(dist, 2), arena.w)}%`,
           aspectRatio: fr ? `${fr.w * 2.2} / ${fr.h}` : undefined,
           backgroundSize: `${(fr?.frames ?? 1) * 100}% 100%`,
           transform: `translate(-50%, -50%) ${f.x2 < f.x ? "scaleX(-1)" : ""}`,
@@ -459,7 +464,7 @@ function EffectView({ f, arena }: { f: Effect; arena: { w: number; h: number } }
         ms={f.durationMs}
         delay={f.delayMs}
         className="pointer-events-none absolute z-[41] -translate-x-1/2 -translate-y-1/2"
-        style={{ left: `${toLeft(f.x, arena.w)}%`, top: `${toTop(f.y, arena.h) - ((f.fx.ground ? 0.5 : 2.4) / arena.h) * 100}%`, width: `${((4.2 * (f.fx.size ?? 1)) / arena.w) * 100}%`, minWidth: `${2.5 * (f.fx.size ?? 1)}rem`, transform: f.flip ? "scaleX(-1)" : undefined }}
+        style={{ left: `${toLeft(f.x, arena.w)}%`, top: `${toTop(f.y, arena.h) - ((f.fx.ground ? 0.5 : 2.4) / arena.h) * 100}%`, width: `${wPct(4.2 * (f.fx.size ?? 1), arena.w)}%`, minWidth: `${2.5 * (f.fx.size ?? 1)}rem`, transform: f.flip ? "scaleX(-1)" : undefined }}
       />
     );
   }
@@ -494,14 +499,14 @@ function EffectView({ f, arena }: { f: Effect; arena: { w: number; h: number } }
     const fr = clipFrames(f.clip.key);
     const asp = fr ? fr.w / fr.h : 1;
     return (
-      <span className="shot pointer-events-none absolute z-[42] block -translate-x-1/2 -translate-y-1/2" style={{ ...shotStyle, width: `${((f.clip.h * asp) / arena.w) * 100}%` }} aria-hidden="true">
+      <span className="shot pointer-events-none absolute z-[42] block -translate-x-1/2 -translate-y-1/2" style={{ ...shotStyle, width: `${wPct(f.clip.h * asp, arena.w)}%` }} aria-hidden="true">
         <ClipSprite k={f.clip.key} from={f.clip.from} count={f.clip.count} ms={f.clip.count * (f.clip.fm ?? 80)} loop style={{ width: "100%", transform: f.x2 < f.x ? "scaleX(-1)" : undefined }} />
       </span>
     );
   }
   if (f.fx) {
     return (
-      <span className="shot pointer-events-none absolute z-[42] block -translate-x-1/2 -translate-y-1/2" style={{ ...shotStyle, width: `${((2.2 * (f.fx.size ?? 1)) / arena.w) * 100}%`, minWidth: `${1.75 * (f.fx.size ?? 1)}rem` }} aria-hidden="true">
+      <span className="shot pointer-events-none absolute z-[42] block -translate-x-1/2 -translate-y-1/2" style={{ ...shotStyle, width: `${wPct(2.2 * (f.fx.size ?? 1), arena.w)}%`, minWidth: `${1.75 * (f.fx.size ?? 1)}rem` }} aria-hidden="true">
         <FxSprite sheet={f.fx.sheet} row={f.fx.row} ms={420} loop style={{ width: "100%", transform: f.x2 < f.x ? "scaleX(-1)" : undefined }} />
       </span>
     );
