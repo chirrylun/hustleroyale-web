@@ -276,6 +276,8 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
   const router = useRouter();
   const [askBack, setAskBack] = useState(false);
   const [askNext, setAskNext] = useState(false);
+  /** The lair's boss is down: the way out opens. */
+  const [bossDown, setBossDown] = useState(false);
   // The training field: how far along the tutorial is, who the player is talking to.
   const [tStep, setTStep] = useState(training?.step ?? 0);
   const [tKills, setTKills] = useState(training?.kills ?? 0);
@@ -762,7 +764,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
         if (to.side === "foe" && !to.net) {
           killReport(to);
           const pr = progress.current;
-          if (to.boss) pr.boss = true; else pr.kills++;
+          if (to.boss) { pr.boss = true; setBossDown(true); } else pr.kills++;
           // The floor refills slowly: a kill buys a quiet spell before the next arrival.
           const plan = spawnPlan(baseMobCount(floor.n), players);
           pr.next = Math.max(pr.next, now + rnd(plan.afterKillMs[0], plan.afterKillMs[1]));
@@ -1160,7 +1162,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
         f.swings = sw;
       }
       for (const w of r.add) if (!foeById(w.id)) { foes.current.push(netFoe(w, true)); structural = true; }
-      for (const id of r.dead) { const f = foeById(id); if (f && !f.dead) { f.dead = true; f.hp = 0; f.path = []; f.deadAt = performance.now(); } }
+      for (const id of r.dead) { const f = foeById(id); if (f && !f.dead) { f.dead = true; f.hp = 0; f.path = []; f.deadAt = performance.now(); if (f.boss) setBossDown(true); } }
       if (r.del.length) { const gone = new Set(r.del.map((i) => `n${i}`)); foes.current = foes.current.filter((f) => !gone.has(f.id)); structural = true; }
       for (const [uid, list] of r.p) {
         if (uid === me) continue;
@@ -1196,7 +1198,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
       if (k.party && !k.party.loot && (k.boss || k.mini)) showToast(`${mobName(k.kind)} loot went to ${k.party.winner || "a party member"}`);
       if (k.gear) showToast(`${mobName(k.kind)} dropped ${k.gear.name} (rank ${k.gear.rank}, lv ${k.gear.level})!`);
       if (k.throttled) return;
-      if (k.boss) progress.current.boss = true; else progress.current.kills++;
+      if (k.boss) { progress.current.boss = true; setBossDown(true); } else progress.current.kills++;
     };
     // A room mate's fighters gained experience: move their bar and show their level.
     const onXp = (j: { uid: string; f: [string, number, number][] }) => {
@@ -1412,7 +1414,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
   const goal = trainOn ? objective(tStep, { kills: tKills, ready: allies.current.filter((a) => a.level >= 5).length, total: squad.length, potion: slots.some(Boolean), recruits, armored }) : "";
   const quest = tutorialStep === 8 && floor.n === 1;
   // A floor's gold light leads to its boss lair; the lair's leads home. The boss only counts towards a job you have taken.
-  const nextOpen = !isTraining(floor.n);
+  const nextOpen = !isTraining(floor.n) && (!isBossFloor(floor.n) || bossDown);
   const zone = zoneOf(floor.n);
   const nextPath = isBossFloor(floor.n) ? "/home" : `/floor/${floor.n + BOSS_BASE}`;
   const nextName = isBossFloor(floor.n) ? "the guild" : "the boss lair";
@@ -1586,7 +1588,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
           <div className="absolute inset-0 z-[9700] flex items-center justify-center bg-ink/70 p-4" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onPointerMove={(e) => e.stopPropagation()}>
             <div className="pixel-box card-reveal w-full max-w-sm bg-night p-5 text-center">
               <h2 className="mb-2 text-3xl uppercase text-gold">Go to {nextName}?</h2>
-              <p className="mb-4 text-xl text-paper">{isBossFloor(floor.n) ? "Your party will take the golden light home." : "A boss waits there. It counts towards your boss job once you have taken it."}</p>
+              <p className="mb-4 text-xl text-paper">{isBossFloor(floor.n) ? "Your party will take the golden light home." : "The boss is waiting. Defeat it to unlock the next floor."}</p>
               <div className="flex flex-col gap-2">
                 <PixelButton className="w-full" onClick={() => router.push(nextPath)}>Go to {nextName}</PixelButton>
                 <PixelButton variant="ghost" className="w-full" onClick={() => setAskNext(false)}>Stay here</PixelButton>
