@@ -7,7 +7,7 @@ export type Track = "intro" | "guild" | "lobby" | "market" | "arena" | "boss" | 
 const VOLUME: Record<Track, number> = { intro: 0.4, guild: 0.35, lobby: 0.35, market: 0.35, arena: 0.35, boss: 0.4, "floors-1": 0.3, "floors-2": 0.3 };
 
 /** The floor song for a floor number: 1-9 and 11-19 have their own; boss floors (10, 20, ...) use the boss song. */
-export const floorTrack = (n: number, boss: boolean): Track => (boss ? "boss" : n < 10 ? "floors-1" : "floors-2");
+export const floorTrack = (n: number, boss: boolean): Track => (boss ? "boss" : n === 1 || n === 101 ? "floors-1" : "floors-2");
 
 /** One song plays at a time. Moving between screens that want the same song keeps it playing instead of restarting it. */
 let cur: { track: Track; a: HTMLAudioElement; stop?: ReturnType<typeof setTimeout> } | null = null;

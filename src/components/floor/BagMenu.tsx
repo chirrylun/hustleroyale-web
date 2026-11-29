@@ -207,9 +207,9 @@ export function BagMenu({ onClose, onUse }: { onClose: () => void; /** On a floo
                   ))}
                 </div>
                 <p className="text-base uppercase text-steel">Floors</p>
-                <div className="grid max-h-32 grid-cols-6 gap-1 overflow-y-auto pr-1 short:grid-cols-10">
-                  {Array.from({ length: Math.min(unlocked, 40) }, (_, k) => k + 1).map((n) => (
-                    <button key={n} type="button" disabled={busy || here === `/floor/${n}`} onClick={() => travel(`floor:${n}`)} className="bg-panel py-1 text-lg text-gold disabled:opacity-40">{n}</button>
+                <div className="grid grid-cols-3 gap-1">
+                  {Array.from({ length: Math.min(unlocked, 3) }, (_, k) => k + 1).map((n) => (
+                    <button key={n} type="button" disabled={busy || here === `/floor/${n}`} onClick={() => travel(`floor:${n}`)} className="bg-panel py-1 text-lg uppercase text-gold disabled:opacity-40">Floor {n}</button>
                   ))}
                 </div>
                 {note && <p role="alert" className="text-lg text-ember">{note}</p>}

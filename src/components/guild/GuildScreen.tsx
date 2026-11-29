@@ -23,7 +23,7 @@ import { PartyPanel } from "./PartyPanel";
 const OPEN_DURING_FIRST_JOB = ["jobs", "adventure"];
 const FIRST_JOB_NOTICE = "Complete your first quest on the job board first.";
 
-/** Tutorial job: kill a bat on Floor 1 (steps 6-8 of the tutorial); afterwards the board is "empty" until more jobs land. */
+/** Tutorial job: kill a boar on Floor 1 (steps 6-8 of the tutorial); afterwards the board is "empty" until more jobs land. */
 const NO_DECOR: PlacedDecor[] = [];
 
 export function GuildScreen({ username, coins, level, fighters: dbFighters, tutorialStep, floorCleared = 0, floorUnlocked = 1, enterFloor = 0, guildRank = 1, decor: initialDecor = NO_DECOR }: { guildRank?: number; decor?: PlacedDecor[]; username: string; coins: number; level: number; fighters: GuildFighter[]; tutorialStep: number; floorCleared?: number; floorUnlocked?: number; enterFloor?: number; enterLobby?: boolean }) {
@@ -108,7 +108,7 @@ export function GuildScreen({ username, coins, level, fighters: dbFighters, tuto
     return !error;
   };
   const setTut = (n: number) => { setStep(n); void saveStep(n); };
-  /** Taking the job is saved first: the server only counts the bat kill (and the claim) once it knows the job was taken. */
+  /** Taking the job is saved first: the server only counts the boar kill (and the claim) once it knows the job was taken. */
   const takeJob = () =>
     start(async () => {
       setMsg(null);
@@ -121,7 +121,7 @@ export function GuildScreen({ username, coins, level, fighters: dbFighters, tuto
       setMsg(null);
       const { error } = await createClient().rpc("claim_first_job");
       if (error) {
-        if (error.message.includes("job_not_done")) return setMsg("Kill the bat on Floor 1 first.");
+        if (error.message.includes("job_not_done")) return setMsg("Defeat a boar on Floor 1 first.");
         if (error.message.includes("no_job_to_claim")) return setMsg("Take the job from the board first.");
         return setMsg("That didn't work. Try again.");
       }
@@ -234,13 +234,13 @@ export function GuildScreen({ username, coins, level, fighters: dbFighters, tuto
           <div className="fixed inset-x-0 bottom-3 z-[200] short:bottom-1.5 flex justify-center px-3">
             {jobDone ? (
               <InfoBox portrait={<Npc name="secretary" className="w-16 sm:w-20 short:w-12" />} step={0} total={1} title="Success!" onNext={() => onAction("jobs")} nextLabel="Open job board">
-                <p>You beat the bat, hand in your job on the job board to get your reward.</p>
+                <p>You beat the boar, hand in your job on the job board to get your reward.</p>
                 <p>Tap the glowing Job board.</p>
               </InfoBox>
             ) : (
               <InfoBox portrait={<Npc name="secretary" className="w-16 sm:w-20 short:w-12" />} step={0} total={1} title="Time to head out" onNext={() => onAction("adventure")} nextLabel="Open the gate">
                 <p>You took the job successfully. Jobs are done out on the floors, so tap the glowing map to go on quests.</p>
-                <p>Pick floor 1, choose your fighters and go find that bat.</p>
+                <p>Pick floor 1, choose your fighters and go find that boar.</p>
               </InfoBox>
             )}
           </div>
@@ -263,17 +263,16 @@ export function GuildScreen({ username, coins, level, fighters: dbFighters, tuto
               ) : panel === "adventure" ? (
                 <>
                   <h2 className="mb-2 text-2xl uppercase text-gold">Adventure</h2>
-                  {step < 9 && <p className="mb-2 text-xl text-paper">Floor 1 has a bat waiting for you.</p>}
+                  {step < 9 && <p className="mb-2 text-xl text-paper">Floor 1 has a boar waiting for you.</p>}
                   <div className="max-h-[55dvh] short:max-h-[60dvh] space-y-3 overflow-y-auto pr-1">
-                    {[0, 1, 2, 3].filter((t) => t * 10 + 1 <= unlocked).map((t) => (
-                      <div key={t}>
-                        <p className="mb-1 text-base uppercase text-steel">{themeOf(t * 10 + 1).name}</p>
-                        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
-                          {Array.from({ length: 10 }, (_, i) => t * 10 + i + 1).filter((n) => n <= unlocked).map((n) => (
-                            <button key={n} type="button" onClick={() => { setFloorSel(n); setPanel("party"); }} className={`pixel-box py-1.5 text-center text-lg uppercase ${n <= floorCleared ? "bg-panel text-leaf" : "bg-gold text-ink"}`}>Floor {n}</button>
-                          ))}
-                        </div>
-                      </div>
+                    {Array.from({ length: unlocked }, (_, i) => i + 1).map((n) => (
+                      <button key={n} type="button" onClick={() => { setFloorSel(n); setPanel("party"); }} className={`pixel-box flex w-full items-center justify-between gap-2 px-3 py-2 text-left ${n <= floorCleared ? "bg-panel text-leaf" : "bg-gold text-ink"}`}>
+                        <span className="min-w-0">
+                          <span className="block text-xl uppercase leading-tight">Floor {n}</span>
+                          <span className="block truncate text-base leading-tight opacity-80">{themeOf(n).name}</span>
+                        </span>
+                        <span className="shrink-0 text-base">Lv {(n - 1) * 10 + 1}-{n * 10}</span>
+                      </button>
                     ))}
                   </div>
                 </>
@@ -310,7 +309,7 @@ export function GuildScreen({ username, coins, level, fighters: dbFighters, tuto
                   )}
                   <div className="pixel-box bg-panel p-3 text-xl text-paper">
                     <p className="uppercase text-leaf">First job · Guild</p>
-                    <p>Kill a bat on Floor 1.</p>
+                    <p>Defeat a boar on Floor 1.</p>
                     <p className="text-steel">Reward: <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 align-middle">100 coins, 60 XP for each fighter on your team
                       {["hp_potion:3", "mp_potion:2"].map((x) => { const [s, n] = x.split(":"); return (
                         <span key={s} className="inline-flex items-center gap-1 text-gold">

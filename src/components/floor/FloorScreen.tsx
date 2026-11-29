@@ -28,7 +28,7 @@ import { POTIONS, POTION_SLUGS, itemImage, itemName, UI_CELLS, UI_SHEET } from "
 import { getFloorSocket } from "@/lib/socket";
 import type { Socket } from "socket.io-client";
 import { useLook } from "@/lib/lookStore";
-import { MAX_FLOOR, TILE_SRC, baseMobCount, generateFloor, isBossFloor, isTraining, rollMob, hitDamage, type Floor } from "@/lib/world/floor";
+import { BOSS_BASE, TILE_SRC, baseMobCount, generateFloor, isBossFloor, isTraining, rollMob, hitDamage, zoneOf, type Floor } from "@/lib/world/floor";
 import { BODY_OF_FRAME, Npc, npcFrameH, npcRatio } from "@/components/npc/Npc";
 import { FirstTip } from "@/components/training/FirstTip";
 import { TrainingGuide } from "@/components/training/TrainingGuide";
@@ -62,18 +62,19 @@ const LEASH = 14; // the farthest any mob will go from home
  * you walk away. Higher floors notice you from further off and chase for longer. Kinds differ a little
  * (slimes and mushrooms are placid, wolves are edgy); bosses guard their ring at every floor.
  */
-const TEMPER: Record<string, number> = { slime: 0.5, mushroom: 0.5, golem: 0.8, goblin: 1.1, bat: 1.2, direwolf: 1.4, boar: 1.8 };
-/** Distance at which an unprovoked mob goes for you (tiles). Floors 1-2: never. */
+const TEMPER: Record<string, number> = { slime: 0.5, mushroom: 0.5, golem: 0.8, goblin: 1.1, bat: 1.2, direwolf: 1.4, boar: 1.8, weaver: 0.9, wisp: 1.0 };
+/** Distance at which an unprovoked mob goes for you (tiles). Floor 1: never (boars aside). Mirrors the server's mobs.ts. */
 const aggroRange = (floor: number, kind: string, boss: boolean) => {
   if (boss) return 6;
-  const base = floor <= 2 ? 0 : floor <= 10 ? 1.5 + (floor - 3) * 0.35 : Math.min(6.5, 4 + (floor - 11) * 0.1);
+  const z = zoneOf(floor);
+  const base = z <= 1 ? 0 : z === 2 ? 2 : 3.5;
   // Boars are short-tempered: they charge anything that wanders near, even on the calm first floors.
   if (kind === "boar") return Math.max(base * TEMPER.boar, 3);
   return base * (TEMPER[kind] ?? 1);
 };
 /** How far from home it will chase, and how far its target can get before it gives up. */
-const chaseRange = (floor: number, boss: boolean) => (boss ? LEASH : Math.min(LEASH, 3 + 0.3 * floor));
-const loseRange = (floor: number, boss: boolean) => (boss ? 14 : 4 + 0.2 * floor);
+const chaseRange = (floor: number, boss: boolean) => (boss ? LEASH : Math.min(LEASH, 3 + 0.3 * 4 * Math.max(1, zoneOf(floor))));
+const loseRange = (floor: number, boss: boolean) => (boss ? 14 : 4 + 0.2 * 4 * Math.max(1, zoneOf(floor)));
 /** A walkable spot at least four tiles from a pillar, on the side facing into the map, so nobody arrives standing in the light. */
 function clearOfLight(nav: Parameters<typeof nearestWalkable>[0], gate: [number, number], dir: 1 | -1, off: [number, number]): Pt {
   let best: Pt = nearestWalkable(nav, gate[0] + dir * 5 + off[0], gate[1] + off[1]);
@@ -134,6 +135,8 @@ interface Ag {
   repath: number;
   dead: boolean;
   boss: boolean;
+  /** A floor's special monster: shown with a skull. */
+  mini?: boolean;
   kind: string;
   /** Allies: walking where the player told them, ignoring foes until they arrive. */
   held: boolean;
@@ -177,7 +180,7 @@ interface Ag {
 }
 
 /** What the room server sends about a mob and about another player's fighters. */
-interface WireMob { id: number; kind: string; rarity: string; sprite: string; level: number; boss: boolean; x: number; y: number; hp: number; max: number; home: [number, number, number]; dead?: boolean }
+interface WireMob { id: number; kind: string; rarity: string; sprite: string; level: number; boss: boolean; mini?: boolean; x: number; y: number; hp: number; max: number; home: [number, number, number]; dead?: boolean }
 /** A squad member's weapon and range (a staff or bow shoots; a healer only fights if armed). */
 function kitFor(f: { gear?: unknown; template: { role: "tank" | "healer" | "dps"; archetype: string } }) {
   const rows = (f.gear ?? []) as { slot: string; item: { base_slug: string } | { base_slug: string }[] | null }[];
@@ -195,7 +198,7 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
 
 /** Colour of a monster's tag, by how far it is above the party's best fighter: ordinary ones stay plain, tougher ones warn. */
 const levelTone = (gap: number) => (gap >= 5 ? "text-ember" : gap >= 2 ? "text-gold" : "text-paper");
-const MOB_NAME: Record<string, string> = { direwolf: "Dire Wolf", boar: "Thornback Boar", weaver: "Cave Weaver", wisp: "Frost Wisp", beetle: "Stone Beetle", slimeking: "Slime King", broodmother: "Broodmother", rimewarden: "Rimewarden" };
+const MOB_NAME: Record<string, string> = { direwolf: "Dire Wolf", boar: "Boar", weaver: "Spider", wisp: "Frost Wisp", beetle: "Stone Beetle", slimeking: "Slime King", broodmother: "Broodmother", rimewarden: "Rimewarden" };
 const mobName = (kind: string) => MOB_NAME[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1);
 
 const POTION_LIST = POTION_SLUGS;
@@ -230,7 +233,7 @@ function Unit({ a, party, join, mate }: { a: Ag; party: number; join?: () => voi
             className={`absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap text-base font-bold leading-none ${a.side === "foe" ? levelTone(a.level - party) : "text-steel"}`}
             style={{ textShadow: "0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000" }}
           >
-            {a.net && a.lead && a.pname && <span className={mate ? "text-leaf" : "text-paper"}>{a.pname} </span>}<span ref={(el) => { a.lvEl = el; }}>Lv {a.level}</span>{a.side === "foe" ? ` ${mobName(a.kind)}` : ""}
+            {a.net && a.lead && a.pname && <span className={mate ? "text-leaf" : "text-paper"}>{a.pname} </span>}{a.mini && <span aria-label="Special monster" className="text-ember">{"\u2620 "}</span>}<span ref={(el) => { a.lvEl = el; }}>Lv {a.level}</span>{a.side === "foe" ? ` ${mobName(a.kind)}` : ""}{a.mini && <span className="text-ember">{" \u2620"}</span>}
           </span>
         </div>
       </div>
@@ -711,7 +714,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
     showXp(data); noteKill(data as never);
     if (training && !(data as { throttled?: boolean } | null)?.throttled) setTKills((k) => k + 1);
     // The tutorial job is finished by the first bat; it gets the same banner as every other job.
-    if (tutorialStep === 8 && floor.n === 1 && kind === "bat" && !boss && !firstDone.current) { firstDone.current = true; setFirstJobDone(true); try { localStorage.setItem("pocketrpg-first-job-done", "1"); } catch { /* ignore */ } showToast("Job complete: First job. Hand it in at the job board."); }
+    if (tutorialStep === 8 && floor.n === 1 && kind === "boar" && !boss && !firstDone.current) { firstDone.current = true; setFirstJobDone(true); try { localStorage.setItem("pocketrpg-first-job-done", "1"); } catch { /* ignore */ } showToast("Job complete: First job. Hand it in at the job board."); }
   };
   // A quest reward gives experience outside a kill: read the real numbers back so every bar matches.
   const syncXp = async () => {
@@ -1130,7 +1133,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
     nt.sock = sock;
     const netFoe = (w: WireMob, fresh: boolean): Ag => {
       const f = makeAg("foe", {
-        id: `n${w.id}`, sprite: w.sprite, name: w.kind, level: w.level, x: w.x, y: w.y, hp: w.hp, atk: 0, def: 0, boss: w.boss, kind: w.kind,
+        id: `n${w.id}`, sprite: w.sprite, name: w.kind, level: w.level, x: w.x, y: w.y, hp: w.hp, atk: 0, def: 0, boss: w.boss, mini: !!w.mini, kind: w.kind,
         home: w.home, born: fresh ? performance.now() : -1e9, net: true, tx: w.x, ty: w.y,
       });
       f.max = w.max;
@@ -1408,15 +1411,20 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
   ) : null;
   const goal = trainOn ? objective(tStep, { kills: tKills, ready: allies.current.filter((a) => a.level >= 5).length, total: squad.length, potion: slots.some(Boolean), recruits, armored }) : "";
   const quest = tutorialStep === 8 && floor.n === 1;
-  // Floors 1 to 3 open one by one as you clear them; from Floor 3 on, the job-board quests open the next floor.
-  const nextOpen = floor.n < MAX_FLOOR && (floor.n < 3 ? !isBossFloor(floor.n) : floor.n + 1 <= floorUnlocked);
+  // A floor's gold light leads to its boss lair; the lair's leads home. The boss only counts towards a job you have taken.
+  const nextOpen = !isTraining(floor.n);
+  const zone = zoneOf(floor.n);
+  const nextPath = isBossFloor(floor.n) ? "/home" : `/floor/${floor.n + BOSS_BASE}`;
+  const nextName = isBossFloor(floor.n) ? "the guild" : "the boss lair";
+  const backPath = isBossFloor(floor.n) ? `/floor/${zone}?from=above` : floor.n > 1 ? `/floor/${floor.n - 1}?from=above` : "/home";
+  const backName = isBossFloor(floor.n) ? `Floor ${zone}` : floor.n > 1 ? `Floor ${floor.n - 1}` : "the guild";
 
   return (
     <div className="relative flex h-dvh w-full flex-col bg-ink">
       {state === "play" && <Music track={floorTrack(floor.n, isBossFloor(floor.n))} />}
       <div className="z-[9500] flex items-center gap-3 bg-night/90 py-2 pl-3 pr-14 text-paper">
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-lg uppercase text-gold">{isTraining(floor.n) ? "Training Ground" : <>Floor {floor.n}{isBossFloor(floor.n) && " · Boss"}</>}</p>
+          <p className="truncate text-lg uppercase text-gold">{isTraining(floor.n) ? "Training Ground" : <>Floor {zone}{isBossFloor(floor.n) && " · Boss lair"}</>}</p>
           <p className="truncate text-sm text-steel">{!isTraining(floor.n) && floor.theme.name}</p>
         </div>
         {room && (
@@ -1427,7 +1435,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
       </div>
       {trainOn && state === "play" && goal && <p className="z-[9400] bg-gold/90 px-3 py-1 text-center text-base text-ink">{goal}</p>}
       {slotGuide && <p className="z-[9400] bg-night/95 px-3 py-1 text-center text-base text-gold">{slotGuide.text}</p>}
-      {quest && !firstJobDone && state === "play" && <p className="z-[9400] bg-gold/90 px-3 py-1 text-center text-base text-ink">First job: defeat a bat on this floor.</p>}
+      {quest && !firstJobDone && state === "play" && <p className="z-[9400] bg-gold/90 px-3 py-1 text-center text-base text-ink">First job: defeat a boar on this floor.</p>}
 
       <div
         ref={view}
@@ -1441,7 +1449,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
           {floor.props.map((p) => {
             // The two gates are pillars of light: white leads back, green leads on (dim until the floor is clear).
             if (p.kind === "entry" || p.kind === "exit") {
-              const label = p.kind === "entry" ? (floor.n > 1 ? `Floor ${floor.n - 1}` : "Guild") : floor.n >= MAX_FLOOR ? "Summit" : `Floor ${floor.n + 1}`;
+              const label = p.kind === "entry" ? (backName === "the guild" ? "Guild" : backName) : isBossFloor(floor.n) ? "Guild" : "Boss lair";
               const off = p.kind === "exit" && !nextOpen;
               return (
                 <div key={p.id}>
@@ -1577,10 +1585,10 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
         {askNext && state === "play" && (
           <div className="absolute inset-0 z-[9700] flex items-center justify-center bg-ink/70 p-4" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onPointerMove={(e) => e.stopPropagation()}>
             <div className="pixel-box card-reveal w-full max-w-sm bg-night p-5 text-center">
-              <h2 className="mb-2 text-3xl uppercase text-gold">Go to Floor {floor.n + 1}?</h2>
-              <p className="mb-4 text-xl text-paper">Your party will take the golden light up.</p>
+              <h2 className="mb-2 text-3xl uppercase text-gold">Go to {nextName}?</h2>
+              <p className="mb-4 text-xl text-paper">{isBossFloor(floor.n) ? "Your party will take the golden light home." : "A boss waits there. It counts towards your boss job once you have taken it."}</p>
               <div className="flex flex-col gap-2">
-                <PixelButton className="w-full" onClick={() => router.push(`/floor/${floor.n + 1}`)}>Go to Floor {floor.n + 1}</PixelButton>
+                <PixelButton className="w-full" onClick={() => router.push(nextPath)}>Go to {nextName}</PixelButton>
                 <PixelButton variant="ghost" className="w-full" onClick={() => setAskNext(false)}>Stay here</PixelButton>
               </div>
             </div>
@@ -1590,10 +1598,10 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
         {askBack && state === "play" && (
           <div className="absolute inset-0 z-[9700] flex items-center justify-center bg-ink/70 p-4" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onPointerMove={(e) => e.stopPropagation()}>
             <div className="pixel-box card-reveal w-full max-w-sm bg-night p-5 text-center">
-              <h2 className="mb-2 text-3xl uppercase text-paper">{floor.n > 1 ? `Back to Floor ${floor.n - 1}?` : "Return to the guild?"}</h2>
-              <p className="mb-4 text-xl text-paper">{floor.n > 1 ? "Your party will take the white light back down." : "This ends the expedition."}</p>
+              <h2 className="mb-2 text-3xl uppercase text-paper">{backPath === "/home" ? "Return to the guild?" : `Back to ${backName}?`}</h2>
+              <p className="mb-4 text-xl text-paper">{backPath === "/home" ? "This ends the expedition." : "Your party will take the white light back."}</p>
               <div className="flex flex-col gap-2">
-                <PixelButton className="w-full" onClick={() => router.push(floor.n > 1 ? `/floor/${floor.n - 1}?from=above` : "/home")}>{floor.n > 1 ? `Go to Floor ${floor.n - 1}` : "Return"}</PixelButton>
+                <PixelButton className="w-full" onClick={() => router.push(backPath)}>{backPath === "/home" ? "Return" : `Go to ${backName}`}</PixelButton>
                 <PixelButton variant="ghost" className="w-full" onClick={() => setAskBack(false)}>Stay here</PixelButton>
               </div>
             </div>
