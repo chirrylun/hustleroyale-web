@@ -24,7 +24,9 @@ const OPEN_DURING_FIRST_JOB = ["jobs", "adventure"];
 const FIRST_JOB_NOTICE = "Complete your first quest on the job board first.";
 
 /** Tutorial job: kill a bat on Floor 1 (steps 6-8 of the tutorial); afterwards the board is "empty" until more jobs land. */
-export function GuildScreen({ username, coins, level, fighters: dbFighters, tutorialStep, floorCleared = 0, floorUnlocked = 1, enterFloor = 0, guildRank = 1, decor: initialDecor = [] }: { guildRank?: number; decor?: PlacedDecor[]; username: string; coins: number; level: number; fighters: GuildFighter[]; tutorialStep: number; floorCleared?: number; floorUnlocked?: number; enterFloor?: number; enterLobby?: boolean }) {
+const NO_DECOR: PlacedDecor[] = [];
+
+export function GuildScreen({ username, coins, level, fighters: dbFighters, tutorialStep, floorCleared = 0, floorUnlocked = 1, enterFloor = 0, guildRank = 1, decor: initialDecor = NO_DECOR }: { guildRank?: number; decor?: PlacedDecor[]; username: string; coins: number; level: number; fighters: GuildFighter[]; tutorialStep: number; floorCleared?: number; floorUnlocked?: number; enterFloor?: number; enterLobby?: boolean }) {
   const router = useRouter();
   const scroller = useRef<HTMLDivElement>(null);
   const rank = guildRank;
@@ -32,6 +34,12 @@ export function GuildScreen({ username, coins, level, fighters: dbFighters, tuto
   const [editing, setEditing] = useState(false);
   const drag = useRef<{ x: number; y: number; sl: number; st: number; moved: boolean } | null>(null);
   const [carry, setCarry] = useState<string | null>(null);
+  // Always show what you own: a cached page can be older than your last purchase, so look again when the screen opens and when Decorate is pressed.
+  const reloadDecor = () => void createClient().from("guild_decor").select("id, slug, x, y").order("created_at").then(({ data }) => {
+    if (data) setDecor(data.map((d) => ({ id: d.id as string, slug: d.slug as string, x: d.x == null ? null : Number(d.x), y: d.y == null ? null : Number(d.y) })));
+  });
+  useEffect(() => { setDecor(initialDecor); reloadDecor(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialDecor]);
   const stored = useMemo(() => decor.filter((d) => d.x == null), [decor]);
   // Furniture bought at the Carpenter lands in the database, not in this page's props: read it fresh on arrival and whenever Decorate opens.
   const refreshDecor = useCallback(async () => {
