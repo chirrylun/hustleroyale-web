@@ -7,7 +7,7 @@ import { useEffect, useMemo, useReducer, useRef, useState, type PointerEvent } f
 import { PixelButton } from "@/components/pixel/PixelButton";
 import { FighterSprite } from "@/components/sprites/FighterSprite";
 import { FX_COLS, FX_ROWS, mobScale } from "@/lib/sprites/designs";
-import { artOf, clipOf, clipFrames, type FxArt } from "@/lib/skill-art";
+import { artOf, clipOf, clipFrames, travelOf, type FxArt } from "@/lib/skill-art";
 import { playSkill, skillSoundUrl, warmSounds } from "@/lib/sfx";
 import { loadFighters, xpRequired, type GuildFighter } from "@/lib/guild";
 import type { EquippedSkill } from "@/lib/starter-pack";
@@ -590,10 +590,10 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
   };
 
   /** A frame-strip skill animation drawn over the floor (see CLIPS in skill-art). */
-  const spawnClip = (key: string, from: number, count: number, x: number, y: number, o: { h: number; ground?: boolean; delay?: number; flip?: boolean; loop?: boolean; to?: [number, number]; flight?: number }) => {
+  const spawnClip = (key: string, from: number, count: number, x: number, y: number, o: { h: number; ground?: boolean; delay?: number; flip?: boolean; loop?: boolean; to?: [number, number]; flight?: number; fm?: number }) => {
     const fr = clipFrames(key);
     if (!fr || !world.current) return;
-    const hpx = o.h * 0.52 * S, wpx = hpx * (fr.w / fr.h), ms = o.loop ? count * 90 : Math.min(1500, Math.max(650, count * 90));
+    const hpx = o.h * 0.52 * S, wpx = hpx * (fr.w / fr.h), ms = o.loop ? count * (o.fm ?? 80) : Math.min(1500, Math.max(450, count * (o.fm ?? 80)));
     const pos = (i: number) => (fr.frames > 1 ? (i / (fr.frames - 1)) * 100 : 0);
     const at = (wx: number, wy: number) => `translate(${wx * T - wpx / 2}px, ${wy * T - (o.ground ? 0.5 : 1.05) * S - hpx * (o.ground ? 0.78 : 0.5)}px)`;
     const flip = o.flip ? " scaleX(-1)" : "";
@@ -616,12 +616,12 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
     const flip = to.x < from.x;
     if (c.where === "caster") return true; // played once on the caster by cast()
     if (c.where === "projectile") {
-      const travel = c.travel ?? Math.ceil(fr.frames / 3), flight = Math.min(700, Math.max(300, dist(from, to) * 90));
-      spawnClip(c.key, 0, travel, from.x, from.y, { h: c.h, loop: true, to: [to.x, to.y], flight, flip });
-      spawnClip(c.key, travel, fr.frames - travel, to.x, to.y, { h: c.h, ground: c.ground, delay: flight, flip });
+      const travel = travelOf(c, fr.frames, fr.lead), flight = Math.min(700, Math.max(300, dist(from, to) * 90));
+      spawnClip(c.key, 0, travel, from.x, from.y, { h: c.h, loop: true, to: [to.x, to.y], flight, flip, fm: c.fm });
+      spawnClip(c.key, travel, fr.frames - travel, to.x, to.y, { h: c.h, ground: c.ground, delay: flight, flip, fm: c.fm });
     } else if (c.where === "beam") {
-      spawnClip(c.key, 0, fr.frames, (from.x + to.x) / 2, (from.y + to.y) / 2, { h: Math.max(1.5, Math.min(c.h, dist(from, to) * 0.6)), flip });
-    } else spawnClip(c.key, 0, fr.frames, to.x, to.y, { h: c.h, ground: c.ground, delay: c.lag ?? (c.move ? 200 : 140), flip });
+      spawnClip(c.key, 0, fr.frames, (from.x + to.x) / 2, (from.y + to.y) / 2, { h: Math.max(1.5, Math.min(c.h, dist(from, to) * 0.6)), flip, fm: c.fm });
+    } else spawnClip(c.key, 0, fr.frames, to.x, to.y, { h: c.h, ground: c.ground, delay: c.lag ?? (c.move ? 200 : 140), flip, fm: c.fm });
     return true;
   };
 
@@ -831,7 +831,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
         a.look.act = "attack"; a.look.n++;
         playSkill(sk.name);
         const cc = clipOf(sk.name), cf = cc ? clipFrames(cc.key) : undefined;
-        if (cc?.where === "caster" && cf) spawnClip(cc.key, 0, cf.frames, a.x, a.y, { h: cc.h, ground: cc.ground, flip: a.look.flip });
+        if (cc?.where === "caster" && cf) spawnClip(cc.key, 0, cf.frames, a.x, a.y, { h: cc.h, ground: cc.ground, flip: a.look.flip, fm: cc.fm });
         else spawnFx(art?.cast, a.x, a.y, { ms: 640 });
         say(sk.name, sk.kind === "heal" ? "text-leaf" : sk.kind === "damage" ? "text-gold" : "text-steel");
         return;

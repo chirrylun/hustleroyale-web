@@ -100,13 +100,32 @@ export function Arena({
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [stopped, setStopped] = useState(false);
+  const [vp, setVp] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    if (!full || !root.current) return;
+    const el = root.current;
+    const measure = () => setVp({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [full]);
   const [marker, setMarker] = useState<{ x: number; y: number; n: number } | null>(null);
   const ordered = view.metas
     .map((m) => ({ meta: m, live: view.units[m.id] }))
     .filter((e): e is { meta: UnitMeta; live: LiveUnit } => !!e.live && !(e.meta.summon && !e.live.alive && e.live.fx.kind !== "dead"))
     .sort((a, b) => a.live.y - b.live.y);
 
-  // Camera: the hall is `zoom` screens wide. Fighters keep their on-screen size; the view centres on the fighters still standing.
+  // Camera. Full-screen: the hall is drawn at a fixed size, like the floors (fighters are the same size on every
+  // screen), with the walls and floor carrying on past its edges so the picture is never stretched. The view follows the fight.
+  const px = full && vp.w > 0;
+  const ppu = Math.min(16, Math.max(9, vp.w / 42)); // screen pixels per arena unit
+  const worldW = arena.w * ppu;
+  const worldH = (arena.h * ppu) / (GROUND_HEIGHT / 100);
+  const padX = Math.max(0, (vp.w - worldW) / 2);
+  const padY = Math.max(0, (vp.h - worldH) / 2);
+  const stageW = worldW + 2 * padX;
+  const stageH = worldH + 2 * padY;
   const zoom = Math.max(1, arena.w / SCREEN_W);
   const alive = ordered.filter((e) => e.live.alive && !e.meta.summon);
   const xs = alive.map((e) => toLeft(e.live.x, arena.w) / 100);
@@ -115,6 +134,9 @@ export function Arena({
   const win = 1 / zoom;
   const camX = Math.min(1 - win, Math.max(0, mid(xs) - win / 2));
   const camY = Math.min(1 - win, Math.max(0, mid(ys) - win / 2));
+  const camPxX = Math.min(Math.max(0, stageW - vp.w), Math.max(0, padX + mid(xs) * worldW - vp.w / 2));
+  const camPxY = Math.min(Math.max(0, stageH - vp.h), Math.max(0, padY + mid(ys) * worldH - vp.h / 2));
+  const texel = worldW / 360; // one pixel of the hall art, on screen
 
   const finale = !!view.end && phase === "fighting";
   const result = phase === "ended" ? view.end?.result : undefined;
@@ -174,25 +196,28 @@ export function Arena({
   return (
     <div
       ref={root}
-      className={clsx("relative aspect-[2/1] touch-manipulation select-none overflow-hidden bg-ink", full ? "w-[min(100vw,200dvh)] portrait:aspect-[4/3]" : "pixel-box w-full", stopped && "arena-hitstop", canMove && "cursor-pointer")}
+      className={clsx("relative touch-manipulation select-none overflow-hidden bg-ink", full ? "h-full w-full" : "pixel-box aspect-[2/1] w-full", stopped && "arena-hitstop", canMove && "cursor-pointer")}
       role="group"
       aria-label="The arena"
       onPointerDown={ground}
     >
       <div
-        ref={stage}
         className="absolute left-0 top-0 transition-transform duration-500 ease-out will-change-transform"
-        style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%`, transform: `translate(${-camX * 100}%, ${-camY * 100}%)` }}
-      >
-      <div
-        className={clsx("absolute inset-0 [container-type:size] transition-transform ease-out", finale ? "duration-[1400ms]" : "duration-300")}
         style={
-          finale && finalUnit
-            ? { transform: "scale(1.45)", transformOrigin: `${toLeft(finalUnit.x, arena.w)}% ${toTop(finalUnit.y, arena.h) - 8}%` }
-            : undefined
+          px
+            ? { width: stageW, height: stageH, transform: `translate(${-camPxX}px, ${-camPxY}px)`, backgroundImage: "url(/arena/hall-tile.png)", backgroundSize: `${48 * texel}px ${24 * texel}px`, imageRendering: "pixelated" }
+            : { width: `${zoom * 100}%`, height: `${zoom * 100}%`, transform: `translate(${-camX * 100}%, ${-camY * 100}%)` }
         }
       >
-        <ArenaBackdrop />
+      <div
+        ref={stage}
+        className={clsx("[container-type:size] transition-transform ease-out", px ? "absolute" : "absolute inset-0", finale ? "duration-[1400ms]" : "duration-300")}
+        style={{
+          ...(px ? { left: padX, top: padY, width: worldW, height: worldH, backgroundImage: "url(/arena/hall.png)", backgroundSize: "100% 100%", imageRendering: "pixelated" as const } : {}),
+          ...(finale && finalUnit ? { transform: "scale(1.45)", transformOrigin: `${toLeft(finalUnit.x, arena.w)}% ${toTop(finalUnit.y, arena.h) - 8}%` } : {}),
+        }}
+      >
+        {!px && <ArenaBackdrop />}
 
         {view.obstacles.map((o) => (
           <Obstacle key={o.id} o={o} arena={arena} />
@@ -470,7 +495,7 @@ function EffectView({ f, arena }: { f: Effect; arena: { w: number; h: number } }
     const asp = fr ? fr.w / fr.h : 1;
     return (
       <span className="shot pointer-events-none absolute z-[42] block -translate-x-1/2 -translate-y-1/2" style={{ ...shotStyle, width: `${((f.clip.h * asp) / arena.w) * 100}%` }} aria-hidden="true">
-        <ClipSprite k={f.clip.key} from={f.clip.from} count={f.clip.count} ms={f.clip.count * 90} loop style={{ width: "100%", transform: f.x2 < f.x ? "scaleX(-1)" : undefined }} />
+        <ClipSprite k={f.clip.key} from={f.clip.from} count={f.clip.count} ms={f.clip.count * (f.clip.fm ?? 80)} loop style={{ width: "100%", transform: f.x2 < f.x ? "scaleX(-1)" : undefined }} />
       </span>
     );
   }

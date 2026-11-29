@@ -1,157 +1,188 @@
 {
  "arc_lightning": {
   "frames": 12,
-  "w": 128,
-  "h": 256
+  "w": 256,
+  "h": 244,
+  "lead": 0
  },
  "generator_blast": {
   "frames": 8,
   "w": 256,
-  "h": 253
+  "h": 133,
+  "lead": 0
  },
  "pin_shot": {
   "frames": 10,
-  "w": 122,
-  "h": 256
+  "w": 256,
+  "h": 224,
+  "lead": 0
  },
  "backstab": {
   "frames": 10,
-  "w": 160,
-  "h": 256
+  "w": 214,
+  "h": 256,
+  "lead": 0
  },
  "danfo_hook": {
   "frames": 8,
   "w": 256,
-  "h": 210
+  "h": 140,
+  "lead": 0
  },
  "quickstep_tune": {
   "frames": 16,
-  "w": 165,
-  "h": 256
+  "w": 256,
+  "h": 164,
+  "lead": 0
  },
  "dark_bolt": {
   "frames": 18,
-  "w": 209,
-  "h": 256
+  "w": 256,
+  "h": 130,
+  "lead": 0
  },
  "dirge": {
-  "frames": 10,
-  "w": 140,
-  "h": 256
+  "frames": 9,
+  "w": 256,
+  "h": 195,
+  "lead": 0
  },
  "divine_light": {
   "frames": 12,
-  "w": 94,
-  "h": 256
+  "w": 205,
+  "h": 256,
+  "lead": 0
  },
  "group_blessing": {
   "frames": 10,
-  "w": 143,
-  "h": 256
+  "w": 205,
+  "h": 256,
+  "lead": 0
  },
  "renewal": {
   "frames": 12,
-  "w": 32,
-  "h": 256
+  "w": 76,
+  "h": 256,
+  "lead": 0
  },
  "heal_pulse": {
   "frames": 12,
-  "w": 130,
-  "h": 256
+  "w": 256,
+  "h": 245,
+  "lead": 0
  },
  "basic_heal": {
   "frames": 12,
-  "w": 125,
-  "h": 256
+  "w": 256,
+  "h": 234,
+  "lead": 0
  },
  "volley": {
   "frames": 8,
-  "w": 119,
-  "h": 256
+  "w": 256,
+  "h": 239,
+  "lead": 0
  },
  "quick_stab": {
   "frames": 12,
-  "w": 164,
-  "h": 256
+  "w": 256,
+  "h": 171,
+  "lead": 0
  },
  "basic_bolt": {
-  "frames": 18,
-  "w": 251,
-  "h": 256
+  "frames": 17,
+  "w": 256,
+  "h": 245,
+  "lead": 0
  },
  "fortress": {
   "frames": 12,
-  "w": 158,
-  "h": 256
+  "w": 151,
+  "h": 256,
+  "lead": 0
  },
  "vanish": {
   "frames": 16,
-  "w": 178,
-  "h": 256
+  "w": 256,
+  "h": 140,
+  "lead": 0
  },
  "weaken": {
   "frames": 10,
-  "w": 50,
-  "h": 256
+  "w": 103,
+  "h": 256,
+  "lead": 0
  },
  "poison_arrow": {
   "frames": 18,
-  "w": 254,
-  "h": 256
+  "w": 256,
+  "h": 121,
+  "lead": 0
  },
  "purify": {
-  "frames": 18,
-  "w": 178,
-  "h": 256
+  "frames": 16,
+  "w": 77,
+  "h": 256,
+  "lead": 1
  },
  "lay_on_hands": {
-  "frames": 16,
-  "w": 163,
-  "h": 256
+  "frames": 14,
+  "w": 172,
+  "h": 256,
+  "lead": 0
  },
  "shadow_step": {
-  "frames": 16,
-  "w": 216,
-  "h": 256
+  "frames": 15,
+  "w": 222,
+  "h": 256,
+  "lead": 0
  },
  "raise_skeleton": {
-  "frames": 16,
-  "w": 131,
-  "h": 256
+  "frames": 14,
+  "w": 145,
+  "h": 256,
+  "lead": 2
  },
  "sonic_note": {
-  "frames": 18,
-  "w": 235,
-  "h": 256
+  "frames": 14,
+  "w": 256,
+  "h": 213,
+  "lead": 0
  },
  "soul_drain": {
   "frames": 12,
-  "w": 217,
-  "h": 256
+  "w": 256,
+  "h": 163,
+  "lead": 0
  },
  "taunt": {
-  "frames": 15,
-  "w": 246,
-  "h": 256
+  "frames": 13,
+  "w": 96,
+  "h": 256,
+  "lead": 0
  },
  "war_song": {
-  "frames": 16,
-  "w": 165,
-  "h": 256
+  "frames": 12,
+  "w": 166,
+  "h": 256,
+  "lead": 0
  },
  "power_slam": {
   "frames": 10,
-  "w": 155,
-  "h": 256
+  "w": 229,
+  "h": 256,
+  "lead": 0
  },
  "shield_bash": {
   "frames": 10,
-  "w": 166,
-  "h": 256
+  "w": 256,
+  "h": 169,
+  "lead": 0
  },
  "shield_wall": {
   "frames": 10,
-  "w": 199,
-  "h": 256
+  "w": 256,
+  "h": 137,
+  "lead": 0
  }
 }

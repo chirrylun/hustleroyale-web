@@ -1,6 +1,6 @@
 "use client";
 
-import { artOf, clipOf, clipFrames } from "@/lib/skill-art";
+import { artOf, clipOf, clipFrames, clipMs, travelOf } from "@/lib/skill-art";
 import type { FxSheet } from "@/lib/sprites/designs";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { getGameSocket } from "@/lib/socket";
@@ -224,7 +224,7 @@ export interface Effect {
   id: number;
   kind: "zone" | "burst" | "shot" | "vfx" | "clip" | "beam";
   /** Frame-strip animation for "clip" and "beam" effects, and projectile flights (frames [from, from+count)). */
-  clip?: { key: string; frames: number; from: number; count: number; h: number; ground?: boolean; loop?: boolean };
+  clip?: { key: string; frames: number; from: number; count: number; h: number; ground?: boolean; loop?: boolean; fm?: number };
   /** Skill-effect animation (sheet + row) for "vfx" impacts and for shot projectiles. */
   fx?: { sheet: FxSheet; row: number; size?: number; ground?: boolean };
   /** Wait this long before showing (a hit that lands when the shot arrives). */
@@ -425,15 +425,15 @@ function applyEvents(view: BattleView, events: BattleEvent[], now: number): Batt
         const art = artOf(skill.name);
         const fr = clip ? clipFrames(clip.key) : undefined;
         if (clip && fr && !skill.telegraphMs) {
-          const clipFx = (from: number, count: number, extra: Partial<NonNullable<Effect["clip"]>> = {}) => ({ key: clip.key, frames: fr.frames, from, count, h: clip.h, ground: clip.ground, ...extra });
-          const ms = (count: number) => Math.min(1500, Math.max(650, count * 90));
+          const clipFx = (from: number, count: number, extra: Partial<NonNullable<Effect["clip"]>> = {}) => ({ key: clip.key, frames: fr.frames, from, count, h: clip.h, ground: clip.ground, fm: clip.fm ?? 80, ...extra });
+          const ms = (count: number) => clipMs(clip, count);
           const lag = clip.lag ?? (skill.kind === "damage" && melee ? 160 : 0);
           if (clip.where === "caster") {
             addEffect({ kind: "clip", x: u.x, y: u.y, tone: "physical", side: actor.side, clip: clipFx(0, fr.frames), durationMs: ms(fr.frames), flip: !!target && target.x < u.x });
           } else if (clip.where === "beam" && target) {
             addEffect({ kind: "beam", x: u.x, y: u.y, x2: target.x, y2: target.y, tone: "physical", side: actor.side, clip: clipFx(0, fr.frames), durationMs: ms(fr.frames) });
           } else if (clip.where === "projectile" && target) {
-            const travel = clip.travel ?? Math.ceil(fr.frames / 3);
+            const travel = travelOf(clip, fr.frames, fr.lead);
             const flight = Math.min(700, Math.max(300, Math.hypot(target.x - u.x, (target.y - u.y) * 2) * 26));
             addEffect({ kind: "shot", x: u.x, y: u.y, x2: target.x, y2: target.y, durationMs: flight, tone: "magical", side: actor.side, clip: clipFx(0, travel, { loop: true }) });
             for (const id of e.targetIds.slice(0, 6)) {
