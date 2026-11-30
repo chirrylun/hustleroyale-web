@@ -1,7 +1,7 @@
 "use client";
 
 import { artOf, clipOf, clipFrames, clipMs, travelOf } from "@/lib/skill-art";
-import type { FxSheet } from "@/lib/sprites/designs";
+import { bossScale, type FxSheet } from "@/lib/sprites/designs";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { getGameSocket } from "@/lib/socket";
 import { playSfx, playSkill, skillSoundUrl, unlockAudio, warmSounds, type Sfx } from "@/lib/sfx";
@@ -227,6 +227,8 @@ export interface Effect {
   clip?: { key: string; frames: number; from: number; count: number; h: number; ground?: boolean; loop?: boolean; fm?: number };
   /** Skill-effect animation (sheet + row) for "vfx" impacts and for shot projectiles. */
   fx?: { sheet: FxSheet; row: number; size?: number; ground?: boolean };
+  /** How big the unit this lands on (or comes from) is drawn compared to a fighter; the art is sized and placed from it. */
+  k?: number;
   /** Wait this long before showing (a hit that lands when the shot arrives). */
   delayMs?: number;
   /** Mirror the art, so a swipe comes from the attacker's side. */
@@ -367,12 +369,13 @@ function applyEvents(view: BattleView, events: BattleEvent[], now: number): Batt
     const u = units[id];
     if (u) texts.push({ id: nextId++, x: u.x, y: u.y, text, kind, expires: now + TEXT_LIFETIME_MS });
   };
+  const kOf = (id?: string) => Math.max(0.5, bossScale(meta(id ?? "")?.spriteKey ?? ""));
   const addEffect = (e: Omit<Effect, "id" | "expires" | "x2" | "y2" | "zoneId" | "radius" | "durationMs"> & Partial<Effect>) => {
     effects.push({ id: nextId++, radius: 0, x2: e.x, y2: e.y, durationMs: 400, zoneId: -1, ...e, expires: now + (e.delayMs ?? 0) + (e.durationMs ?? 400) + 300 });
   };
   const vfx = (id: string, fx: NonNullable<Effect["fx"]>, durationMs = 560, extra: Partial<Effect> = {}) => {
     const u = units[id];
-    if (u) addEffect({ kind: "vfx", x: u.x, y: u.y, tone: "physical", side: meta(id)?.side ?? 1, fx, durationMs, ...extra });
+    if (u) addEffect({ kind: "vfx", x: u.x, y: u.y, tone: "physical", side: meta(id)?.side ?? 1, fx, durationMs, k: kOf(id), ...extra });
   };
   /** Did this fighter use a skill with its own art a moment ago? Then that art replaces the generic effect. */
   const recentArt = (id: string | undefined, t: number) => {
@@ -429,21 +432,21 @@ function applyEvents(view: BattleView, events: BattleEvent[], now: number): Batt
           const ms = (count: number) => clipMs(clip, count);
           const lag = clip.lag ?? (skill.kind === "damage" && melee ? 160 : 0);
           if (clip.where === "caster") {
-            addEffect({ kind: "clip", x: u.x, y: u.y, tone: "physical", side: actor.side, clip: clipFx(0, fr.frames), durationMs: ms(fr.frames), flip: !!target && target.x < u.x });
+            addEffect({ kind: "clip", k: kOf(e.actorId), x: u.x, y: u.y, tone: "physical", side: actor.side, clip: clipFx(0, fr.frames), durationMs: ms(fr.frames), flip: !!target && target.x < u.x });
           } else if (clip.where === "beam" && target) {
-            addEffect({ kind: "beam", x: u.x, y: u.y, x2: target.x, y2: target.y, tone: "physical", side: actor.side, clip: clipFx(0, fr.frames), durationMs: ms(fr.frames) });
+            addEffect({ kind: "beam", k: kOf(e.actorId), x: u.x, y: u.y, x2: target.x, y2: target.y, tone: "physical", side: actor.side, clip: clipFx(0, fr.frames), durationMs: ms(fr.frames) });
           } else if (clip.where === "projectile" && target) {
             const travel = travelOf(clip, fr.frames, fr.lead);
             const flight = Math.min(700, Math.max(300, Math.hypot(target.x - u.x, (target.y - u.y) * 2) * 26));
-            addEffect({ kind: "shot", x: u.x, y: u.y, x2: target.x, y2: target.y, durationMs: flight, tone: "magical", side: actor.side, clip: clipFx(0, travel, { loop: true }) });
+            addEffect({ kind: "shot", k: kOf(e.actorId), x: u.x, y: u.y, x2: target.x, y2: target.y, durationMs: flight, tone: "magical", side: actor.side, clip: clipFx(0, travel, { loop: true }) });
             for (const id of e.targetIds.slice(0, 6)) {
               const to = units[id];
-              if (to) addEffect({ kind: "clip", x: to.x, y: to.y, tone: "physical", side: actor.side, clip: clipFx(travel, fr.frames - travel), durationMs: ms(fr.frames - travel), delayMs: flight, flip: to.x < u.x });
+              if (to) addEffect({ kind: "clip", k: kOf(id), x: to.x, y: to.y, tone: "physical", side: actor.side, clip: clipFx(travel, fr.frames - travel), durationMs: ms(fr.frames - travel), delayMs: flight, flip: to.x < u.x });
             }
           } else {
             for (const id of e.targetIds.slice(0, 6)) {
               const to = units[id];
-              if (to) addEffect({ kind: "clip", x: to.x, y: to.y, tone: "physical", side: actor.side, clip: clipFx(0, fr.frames), durationMs: ms(fr.frames), delayMs: lag, flip: to.x < u.x });
+              if (to) addEffect({ kind: "clip", k: kOf(id), x: to.x, y: to.y, tone: "physical", side: actor.side, clip: clipFx(0, fr.frames), durationMs: ms(fr.frames), delayMs: lag, flip: to.x < u.x });
             }
           }
           log = e.skillIndex === 0 ? `${actor.name} attacks` : `${actor.name} uses ${skill.name}`;

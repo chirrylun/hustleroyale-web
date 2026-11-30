@@ -413,11 +413,12 @@ function Obstacle({ o, arena }: { o: BattleView["obstacles"][number]; arena: { w
 }
 
 function EffectView({ f, arena }: { f: Effect; arena: { w: number; h: number } }) {
+  const k = f.k ?? 1; // the size of the unit it lands on, compared to a fighter
   const color = f.tone === "magical" ? "rgba(65,166,246,0.9)" : f.tone === "heal" ? "rgba(167,240,112,0.95)" : "rgba(244,244,244,0.95)";
   if (f.kind === "clip" && f.clip) {
     const fr = clipFrames(f.clip.key);
     const asp = fr ? fr.w / fr.h : 1;
-    const hw = wPct(f.clip.h * asp, arena.w) / 100;
+    const hw = (wPct(f.clip.h * asp, arena.w) / 100) * k;
     return (
       <ClipSprite
         k={f.clip.key}
@@ -430,7 +431,7 @@ function EffectView({ f, arena }: { f: Effect; arena: { w: number; h: number } }
           left: `${toLeft(f.x, arena.w)}%`,
           top: `${toTop(f.y, arena.h)}%`,
           width: `${hw * 100}%`,
-          transform: `translate(-50%, ${f.clip.ground ? "-78%" : "-95%"}) ${f.flip ? "scaleX(-1)" : ""}`,
+          transform: `translate(-50%, ${f.clip.ground ? "-78%" : `${-45 - 50 * k}%`}) ${f.flip ? "scaleX(-1)" : ""}`,
         }}
       />
     );
@@ -466,7 +467,7 @@ function EffectView({ f, arena }: { f: Effect; arena: { w: number; h: number } }
         ms={f.durationMs}
         delay={f.delayMs}
         className="pointer-events-none absolute z-[41] -translate-x-1/2 -translate-y-1/2"
-        style={{ left: `${toLeft(f.x, arena.w)}%`, top: `${toTop(f.y, arena.h) - ((f.fx.ground ? 0.5 : 2.4) / arena.h) * 100}%`, width: `${wPct(4.2 * (f.fx.size ?? 1), arena.w)}%`, minWidth: `${2.5 * (f.fx.size ?? 1)}rem`, transform: f.flip ? "scaleX(-1)" : undefined }}
+        style={{ left: `${toLeft(f.x, arena.w)}%`, top: `${toTop(f.y, arena.h) - ((f.fx.ground ? 0.5 : 0.6 + 1.8 * k) / arena.h) * 100}%`, width: `${wPct(4.2 * (f.fx.size ?? 1) * k, arena.w)}%`, minWidth: `${2.5 * (f.fx.size ?? 1) * Math.min(1, k)}rem`, transform: f.flip ? "scaleX(-1)" : undefined }}
       />
     );
   }
@@ -508,7 +509,7 @@ function EffectView({ f, arena }: { f: Effect; arena: { w: number; h: number } }
   }
   if (f.fx) {
     return (
-      <span className="shot pointer-events-none absolute z-[42] block -translate-x-1/2 -translate-y-1/2" style={{ ...shotStyle, width: `${wPct(2.2 * (f.fx.size ?? 1), arena.w)}%`, minWidth: `${1.75 * (f.fx.size ?? 1)}rem` }} aria-hidden="true">
+      <span className="shot pointer-events-none absolute z-[42] block -translate-x-1/2 -translate-y-1/2" style={{ ...shotStyle, width: `${wPct(2.2 * (f.fx.size ?? 1) * k, arena.w)}%`, minWidth: `${1.75 * (f.fx.size ?? 1) * Math.min(1, k)}rem` }} aria-hidden="true">
         <FxSprite sheet={f.fx.sheet} row={f.fx.row} ms={420} loop style={{ width: "100%", transform: f.x2 < f.x ? "scaleX(-1)" : undefined }} />
       </span>
     );
