@@ -134,6 +134,9 @@ export function Arena({
   const stageW = worldW + 2 * padX;
   const stageH = worldH + 2 * padY;
   const zoom = Math.max(1, arena.w / SCREEN_W);
+  const mine = view.metas.filter((m) => m.side === 1);
+  const ownLevel = mine.length ? Math.round(mine.reduce((t, m) => t + m.level, 0) / mine.length) : 1;
+  const tone = (gap: number) => (gap >= 5 ? "text-ember" : gap >= 2 ? "text-gold" : "text-paper");
   const alive = ordered.filter((e) => e.live.alive && !e.meta.summon);
   const xs = alive.map((e) => toLeft(e.live.x, arena.w) / 100);
   const ys = alive.map((e) => toTop(e.live.y, arena.h) / 100);
@@ -269,7 +272,7 @@ export function Arena({
             <>
               <div className={clsx("mb-1 transition-opacity", !live.alive && "opacity-0")}>
                 {meta.controlled && <span className="mb-0.5 block bg-gold px-1 text-center text-[10px] uppercase leading-tight text-ink sm:text-xs">You</span>}
-                <span className="block truncate text-center text-[10px] uppercase leading-tight text-paper drop-shadow-[1px_1px_0_#1a1c2c] sm:text-xs">{meta.name}</span>
+                <span className={clsx("block truncate text-center text-[10px] uppercase leading-tight drop-shadow-[1px_1px_0_#1a1c2c] sm:text-xs", meta.side === 2 ? tone(meta.level - ownLevel) : "text-paper")}>Lv {meta.level} {meta.name}</span>
                 <div className="pixel-bar h-1.5 w-full bg-ink sm:h-2">
                   <div
                     className={clsx("h-full transition-[width] duration-200", meta.side === 1 ? "bg-lime" : "bg-ember")}

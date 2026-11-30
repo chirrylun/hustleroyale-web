@@ -161,15 +161,14 @@ export function ArenaScreen({ team, request }: Props) {
 
 /** The mode, boss or floor being fought, above the arena. */
 function FightHeader({ info }: { info: NonNullable<BattleView["info"]> }) {
+  const raid = info.mode === "raid" && info.stage && info.stages;
   return (
-    <div className="pointer-events-none absolute left-2 top-[3.6rem] z-[9600] flex max-w-[60vw] items-center gap-3 bg-night/85 px-2 py-1 short:py-0.5">
-      <div className="leading-tight">
-        <p className="text-xl uppercase text-gold short:text-base">{info.title}</p>
-        {info.subtitle && <p className="text-sm text-steel">{info.subtitle}</p>}
-      </div>
-      {info.mode === "raid" && info.stage && info.stages && (
+    <div className="pointer-events-none absolute left-2 top-[3.6rem] z-[9600] flex max-w-[calc(100vw-1rem)] flex-col gap-1 bg-night/85 px-2 py-1 short:py-0.5">
+      <p className="truncate text-lg uppercase leading-tight text-gold short:text-base">{info.title}</p>
+      {info.subtitle && !(info.mode === "raid" && /^Mobs around/.test(info.subtitle)) && <p className="truncate text-sm leading-tight text-steel">{info.subtitle}</p>}
+      {raid && (
         <ol className="flex gap-1" aria-label={`Floor ${info.stage} of ${info.stages}`}>
-          {Array.from({ length: info.stages }, (_, i) => i + 1).map((s) => <li key={s} className={clsx("h-3 w-3", s < info.stage! ? "bg-leaf" : s === info.stage ? "bg-gold" : "bg-panel")} />)}
+          {Array.from({ length: info.stages! }, (_, i) => i + 1).map((s) => <li key={s} className={clsx("h-2.5 w-2.5", s < info.stage! ? "bg-leaf" : s === info.stage ? "bg-gold" : "bg-panel")} />)}
         </ol>
       )}
     </div>
