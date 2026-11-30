@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Pixelify_Sans } from "next/font/google";
 import "./globals.css";
+import { Analytics } from "@/components/Analytics";
 import { TapSound } from "@/components/TapSound";
 import { Providers } from "./providers";
 
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <Providers>{children}</Providers>
         <TapSound />
+        <Analytics />
       </body>
     </html>
   );

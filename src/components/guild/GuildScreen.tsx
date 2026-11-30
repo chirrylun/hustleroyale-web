@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { PixelButton } from "@/components/pixel/PixelButton";
 import { ROSTER_CAP, type GuildFighter } from "@/lib/guild";
+import { track } from "@/lib/analytics";
 import { createClient } from "@/lib/supabase/client";
 import { MAX_FLOOR, themeOf } from "@/lib/world/floor";
 import { Npc } from "@/components/npc/Npc";
@@ -104,6 +105,7 @@ export function GuildScreen({ username, coins, level, fighters: dbFighters, tuto
 
   // Supabase's rpc() only sends once it is awaited, so every call here is awaited inside an async function.
   const saveStep = async (n: number) => {
+    track("tutorial_step", { step: n });
     const { error } = await createClient().rpc("set_tutorial_step", { p_step: n });
     return !error;
   };

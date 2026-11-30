@@ -3,6 +3,7 @@
 import { Npc } from "@/components/npc/Npc";
 import { useCallback, useEffect, useState } from "react";
 import { PixelButton } from "@/components/pixel/PixelButton";
+import { track } from "@/lib/analytics";
 import { createClient } from "@/lib/supabase/client";
 
 interface Quest { slug: string; title: string; blurb: string; kind: "kill" | "fetch" | "reach" | "boss"; floor: number; unlocks_floor: number | null; reward_coins: number; reward_xp: number; sort: number; special?: boolean }
@@ -60,6 +61,7 @@ export function JobBoard({ onChanged }: { onChanged: () => void }) {
   const act = async (fn: "accept_quest" | "claim_quest", slug: string) => {
     setBusy(slug); setError(null); setNote(null);
     const { data, error: e } = await createClient().rpc(fn, { p_slug: slug });
+    track(e ? "job_error" : fn === "claim_quest" ? "job_claimed" : "job_taken", { quest: slug, err: e ? e.message.slice(0, 60) : undefined });
     if (e) setError(ERRORS[Object.keys(ERRORS).find((k) => e.message.includes(k)) ?? ""] ?? "That didn't work. Try again.");
     else if (fn === "claim_quest") {
       const r = data as { coins: number; xp: number; unlocked: number | null; gear?: { name: string; rank: number; level: number } | null };

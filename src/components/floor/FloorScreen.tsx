@@ -22,6 +22,7 @@ import { ApiError, gameApi } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
 import { openPartyPanel, openPlayerMenu, useSocial } from "@/lib/social";
 import { JoinBadge } from "@/components/chat/JoinBadge";
+import { track } from "@/lib/analytics";
 import { BagMenu } from "@/components/floor/BagMenu";
 import { FightersButton, FightersMenu } from "@/components/floor/FightersMenu";
 import { POTIONS, POTION_SLUGS, itemImage, itemName, UI_CELLS, UI_SHEET } from "@/lib/items";
@@ -376,6 +377,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
     (async () => {
       const sb = createClient();
       const { data: prof } = await sb.from("profiles").select("floor_reached").single();
+      track("floor_enter", { floor: floor.n });
       try { await gameApi("/floor/enter", { floor: floor.n }); } catch { /* kills retry the entry themselves */ }
       const [pq, qs, os, pp, inv] = await Promise.all([
         sb.from("player_quests").select("quest_slug").eq("status", "active"),
@@ -1044,7 +1046,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
           rerender();
         }
 
-        if (!A.some((a) => !a.dead)) setState("lost");
+        if (!A.some((a) => !a.dead)) { setState("lost"); track("floor_wipe", { floor: floor.n }); }
         else {
           const gateAt = pr.gate === "next" ? { x: floor.exit[0], y: floor.exit[1] + 0.9 } : pr.gate === "lair" && floor.lair ? { x: floor.lair[0], y: floor.lair[1] + 0.9 } : { x: floor.start[0], y: floor.start[1] + 0.9 };
           if (pr.gate && dist(A.find((x) => !x.dead)!, gateAt) < 2.3) {
