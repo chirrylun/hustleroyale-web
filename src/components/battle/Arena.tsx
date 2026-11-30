@@ -13,10 +13,10 @@ import type { BattleView, Effect, FloatText, LiveUnit, Phase, Side, UnitMeta } f
 
 /** The hall picture (/arena/hall.webp, 2576x1438): fighters stand on the flagstone floor, which covers this part of it. */
 const HALL_ASPECT = 2576 / 1438;
-const GROUND_LEFT = 11;
-const GROUND_WIDTH = 78;
-const GROUND_TOP = 31;
-const GROUND_HEIGHT = 57;
+const GROUND_LEFT = 12;
+const GROUND_WIDTH = 77;
+const GROUND_TOP = 38;
+const GROUND_HEIGHT = 51;
 /** A sprite frame's feet sit this far down its frame (the floors use the same figure). */
 const FEET = 0.86;
 /** Must match UNIT_RADIUS on the server: a fighter is drawn exactly as wide as it collides. */
@@ -299,7 +299,6 @@ export function Arena({
                   </div>
                 </div>
               </div>
-              <div className={clsx("pointer-events-none absolute left-[14%] h-2 w-[72%] rounded-full", meta.controlled ? "bg-gold/70" : "bg-black/45")} style={{ bottom: `calc(${(1 - FEET) * wPct(2 * UNIT_RADIUS * 2.3, arena.w)}cqw - 0.25rem)` }} />
             </>
           );
           const common = {

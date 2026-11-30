@@ -1416,8 +1416,8 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
   ) : null;
   const goal = trainOn ? objective(tStep, { kills: tKills, ready: allies.current.filter((a) => a.level >= 5).length, total: squad.length, potion: slots.some(Boolean), recruits, armored }) : "";
   const quest = tutorialStep === 8 && floor.n === 1;
-  // A floor's gold light leads to its boss lair; the lair's leads home. The boss only counts towards a job you have taken.
-  // Two gold lights on a floor: the boss lair (always) and the next floor (only for players who have already won it, so it is not even drawn for the rest).
+  // A floor's gold light leads to its boss room; the lair's leads home. The boss only counts towards a job you have taken.
+  // Two gold lights on a floor: the boss room (always) and the next floor (only for players who have already won it, so it is not even drawn for the rest).
   const inLair = isBossFloor(floor.n);
   const nextShown = !isTraining(floor.n) && (inLair || (floor.n < 3 && floorUnlocked > floor.n));
   const nextOpen = nextShown && (!inLair || bossDown);
@@ -1432,7 +1432,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
       {state === "play" && <Music track={floorTrack(floor.n, isBossFloor(floor.n))} />}
       <div className="z-[9500] flex items-center gap-3 bg-night/90 py-2 pl-3 pr-14 text-paper">
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-lg uppercase text-gold">{isTraining(floor.n) ? "Training Ground" : <>Floor {zone}{isBossFloor(floor.n) && " · Boss lair"}</>}</p>
+          <p className="truncate text-lg uppercase text-gold">{isTraining(floor.n) ? "Training Ground" : <>Floor {zone}{isBossFloor(floor.n) && " · Boss room"}</>}</p>
           <p className="truncate text-sm text-steel">{!isTraining(floor.n) && floor.theme.name}</p>
         </div>
         {room && (
@@ -1458,7 +1458,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
             // The two gates are pillars of light: white leads back, green leads on (dim until the floor is clear).
             if (p.kind === "exit" && !nextShown) return null;
             if (p.kind === "entry" || p.kind === "exit" || p.kind === "lair") {
-              const label = p.kind === "entry" ? (backName === "the guild" ? "Guild" : backName) : p.kind === "lair" ? "Boss lair" : inLair ? "Guild" : `Floor ${floor.n + 1}`;
+              const label = p.kind === "entry" ? (backName === "the guild" ? "Guild" : backName) : p.kind === "lair" ? "Boss room" : inLair ? "Guild" : `Floor ${floor.n + 1}`;
               const off = p.kind === "exit" && !nextOpen;
               return (
                 <div key={p.id}>
@@ -1607,10 +1607,16 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
         {askLair && state === "play" && (
           <div className="absolute inset-0 z-[9700] flex items-center justify-center bg-ink/70 p-4" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onPointerMove={(e) => e.stopPropagation()}>
             <div className="pixel-box card-reveal w-full max-w-sm bg-night p-5 text-center">
-              <h2 className="mb-2 text-3xl uppercase text-ember">Enter the boss lair?</h2>
+              <h2 className="mb-2 text-3xl uppercase text-ember">Enter the boss room?</h2>
               <p className="mb-4 text-xl text-paper">The boss is waiting. Defeat it to unlock the next floor.</p>
               <div className="flex flex-col gap-2">
-                <PixelButton className="w-full" onClick={() => router.push(`/floor/${floor.n + BOSS_BASE}`)}>Enter the lair</PixelButton>
+                <PixelButton className="w-full" onClick={async () => {
+                  if (floorUnlocked <= floor.n) {
+                    const { data: job } = await createClient().from("player_quests").select("status").eq("quest_slug", `boss-0${floor.n}`).maybeSingle();
+                    if (!job) { setAskLair(false); showToast("Take the boss job from the Job Board first. It opens after the floor's hunts."); return; }
+                  }
+                  router.push(`/floor/${floor.n + BOSS_BASE}`);
+                }}>Enter the boss room</PixelButton>
                 <PixelButton variant="ghost" className="w-full" onClick={() => setAskLair(false)}>Stay here</PixelButton>
               </div>
             </div>

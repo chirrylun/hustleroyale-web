@@ -162,7 +162,7 @@ export function ArenaScreen({ team, request }: Props) {
 /** The mode, boss or floor being fought, above the arena. */
 function FightHeader({ info }: { info: NonNullable<BattleView["info"]> }) {
   return (
-    <div className="pointer-events-none absolute left-2 top-2 z-[9600] flex max-w-[60vw] items-center gap-3 bg-night/85 px-2 py-1 short:py-0.5">
+    <div className="pointer-events-none absolute left-2 top-[3.6rem] z-[9600] flex max-w-[60vw] items-center gap-3 bg-night/85 px-2 py-1 short:py-0.5">
       <div className="leading-tight">
         <p className="text-xl uppercase text-gold short:text-base">{info.title}</p>
         {info.subtitle && <p className="text-sm text-steel">{info.subtitle}</p>}

@@ -114,7 +114,7 @@ export function JobBoard({ onChanged }: { onChanged: () => void }) {
                   <div className="flex flex-wrap items-start justify-between gap-x-2">
                     <p className={`min-w-0 uppercase ${q.special ? "text-gold" : q.kind === "boss" ? "text-ember" : "text-leaf"}`}>{q.special ? "☠ " : ""}{q.title}</p>
                     {q.special && <p className="shrink-0 text-sm text-gold">Repeatable</p>}
-                    {q.kind === "boss" && <p className="shrink-0 text-sm text-ember">Boss lair</p>}
+                    {q.kind === "boss" && <p className="shrink-0 text-sm text-ember">Boss room</p>}
                   </div>
                   <p className="text-base text-steel">{q.blurb}</p>
                   <ul className="my-1.5 space-y-0.5 text-base">

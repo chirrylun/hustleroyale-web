@@ -53,7 +53,7 @@ export function PartyPanel({ floorNo, fighters, onBack, onGo, title, kicker, goL
       <header className="flex items-end justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-base uppercase leading-none text-steel">{theme?.name ?? kicker}</p>
-          <h1 className="text-3xl uppercase leading-tight text-gold short:text-2xl">{floorNo ? <>Floor {floorNo > 100 ? floorNo - 100 : floorNo}{isBossFloor(floorNo) && " · Boss lair"}</> : title}</h1>
+          <h1 className="text-3xl uppercase leading-tight text-gold short:text-2xl">{floorNo ? <>Floor {floorNo > 100 ? floorNo - 100 : floorNo}{isBossFloor(floorNo) && " · Boss room"}</> : title}</h1>
         </div>
         <p className={`shrink-0 pb-1 text-lg ${full ? "text-leaf" : "text-steel"}`}>{chosen.length}/{PARTY_MAX} going</p>
       </header>
