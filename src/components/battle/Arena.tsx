@@ -126,7 +126,7 @@ export function Arena({
   // Camera. Full-screen: the hall is drawn at a fixed size, like the floors (fighters are the same size on every
   // screen), with the walls and floor carrying on past its edges so the picture is never stretched. The view follows the fight.
   const px = full && vp.w > 0;
-  const ppu = Math.min(16, Math.max(9, vp.w / 42)); // screen pixels per arena unit
+  const ppu = Math.min(24, Math.max(12, vp.w / 30)); // screen pixels per arena unit
   const worldW = (arena.w * ppu) / (GROUND_WIDTH / 100);
   const worldH = worldW / HALL_ASPECT;
   const padX = Math.max(0, (vp.w - worldW) / 2);
