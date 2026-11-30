@@ -192,7 +192,7 @@ function kitFor(f: { gear?: unknown; template: { role: "tank" | "healer" | "dps"
   return { armed: k.armed, ranged: k.ranged };
 }
 
-interface WireFighter { id: string; sprite: string; name: string; role: "tank" | "healer" | "dps"; level: number; xp?: number; max: number; x?: number; y?: number; frac?: number; dead?: boolean }
+interface WireFighter { id: string; sprite: string; name: string; role: "tank" | "healer" | "dps"; level: number; xp?: number; max: number; x?: number; y?: number; frac?: number; mp?: number; dead?: boolean }
 interface WirePlayer { uid: string; name: string; fighters: WireFighter[] }
 interface PaidKill { m: number; kind: string; boss: boolean; throttled?: boolean; cleared?: boolean; awards?: { id: string; gained: number; levels_gained: number; xp?: number }[]; quests?: { slug: string; idx: number; progress: number }[]; drops?: { slug: string; qty: number }[]; gear?: { name: string; rank: number; level: number } | null }
 
@@ -900,8 +900,10 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
             a.healAt = now + 1000;
             if (a.hp < a.max) { const n = Math.max(1, Math.min(a.max - a.hp, Math.round(a.max * 0.1))); a.hp += n; overHead(a, `+${n}`, "text-leaf", 900); }
           }
-          // MP doesn't come back on its own; only a Defend stance recovers it, slowly (a potion is far faster).
-          if (hold) a.en = Math.min(a.maxEn, a.en + a.maxEn * 0.012 * dt);
+          // MP comes back between fights: steadily while the party is out of combat, faster while it holds ground (a potion is faster still).
+          // Nothing comes back mid-fight.
+          const inFight = !!a.target || F.some((f) => !f.dead && (f.target || f.provoked) && dist(a, f) < 10);
+          if (!inFight) a.en = Math.min(a.maxEn, a.en + a.maxEn * (hold ? 0.04 : 0.022) * dt);
           const spd = SPEED * a.speedMul;
           if (a.held) {
             if (a.delay > 0) { a.delay -= dt; return; } // each one sets off a beat apart
@@ -1070,7 +1072,7 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
         if (now - nt.lastU > 150) {
           nt.lastU = now;
           const r2 = (n: number) => Math.round(n * 100) / 100;
-          nt.sock?.emit("u", { p: A.map((a) => [a.id, r2(a.x), r2(a.y), r2(a.hp / a.max), a.dead ? 1 : 0]), a: nt.hits.splice(0, 24) });
+          nt.sock?.emit("u", { p: A.map((a) => [a.id, r2(a.x), r2(a.y), r2(a.hp / a.max), a.dead ? 1 : 0, r2(a.maxEn > 0 ? a.en / a.maxEn : 1)]), a: nt.hits.splice(0, 24) });
         }
       }
 
@@ -1150,13 +1152,13 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
     const netMates = (p: WirePlayer): Ag[] => p.fighters.map((w, i) => {
       const x = w.x ?? 0, y = w.y ?? 0;
       const a = makeAg("ally", { id: w.id, sprite: w.sprite, role: w.role, name: w.name, level: w.level, x, y, hp: Math.max(1, Math.round(w.max * (w.frac ?? 1))), atk: 0, def: 0, kind: "fighter", net: true, tx: x, ty: y, uid: p.uid });
-      a.max = w.max; a.lead = i === 0; a.pname = p.name; a.xp = w.xp ?? 0;
+      a.max = w.max; a.lead = i === 0; a.pname = p.name; a.xp = w.xp ?? 0; a.maxEn = 100; a.en = (w.mp ?? 1) * 100;
       if (w.dead) { a.dead = true; a.hp = 0; a.deadAt = -1e9; }
       return a;
     });
     const foeById = (id: number) => foes.current.find((f) => f.id === `n${id}`);
     let me = "";
-    const onSnap = (r: { m: [number, number, number, number, number][]; add: WireMob[]; dead: number[]; del: number[]; p: [string, [string, number, number, number, number][]][]; n: number }) => {
+    const onSnap = (r: { m: [number, number, number, number, number][]; add: WireMob[]; dead: number[]; del: number[]; p: [string, [string, number, number, number, number, number?][]][]; n: number }) => {
       let structural = false;
       for (const [id, x, y, hp, sw] of r.m) {
         const f = foeById(id);
@@ -1171,10 +1173,10 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
       if (r.del.length) { const gone = new Set(r.del.map((i) => `n${i}`)); foes.current = foes.current.filter((f) => !gone.has(f.id)); structural = true; }
       for (const [uid, list] of r.p) {
         if (uid === me) continue;
-        for (const [fid, x, y, frac, dead] of list) {
+        for (const [fid, x, y, frac, dead, mp] of list) {
           const a = mates.current.find((u) => u.id === fid);
           if (!a) continue;
-          a.tx = x; a.ty = y; a.hp = Math.max(0, Math.round(a.max * frac));
+          a.tx = x; a.ty = y; a.hp = Math.max(0, Math.round(a.max * frac)); if (mp !== undefined) a.en = mp * a.maxEn;
           if (dead && !a.dead) { a.dead = true; a.deadAt = performance.now(); } else if (!dead && a.dead) a.dead = false;
         }
       }
