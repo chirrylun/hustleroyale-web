@@ -122,7 +122,7 @@ export function BagMenu({ onClose, onUse }: { onClose: () => void; /** On a floo
 
   return (
     <div data-ui className="fixed inset-0 z-[9700] flex items-center justify-center bg-ink/70 p-3 short:p-2" onPointerDown={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose(); }} onPointerMove={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
-      <div role="dialog" aria-modal="true" aria-label="Bag" className="pixel-box flex max-h-full w-full max-w-md flex-col bg-night short:max-w-2xl">
+      <div role="dialog" aria-modal="true" aria-label="Bag" className="pixel-box flex max-h-full w-full max-w-lg flex-col bg-night sm:max-w-xl short:max-w-3xl">
         <div className="flex items-stretch gap-1 border-b-2 border-steel p-2">
           {tabs.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
@@ -135,21 +135,41 @@ export function BagMenu({ onClose, onUse }: { onClose: () => void; /** On a floo
           <button type="button" aria-label="Close" onClick={onClose} className="w-10 bg-panel text-2xl text-paper">✕</button>
         </div>
 
-        <div className="min-h-48 short:min-h-24 overflow-y-auto p-3 short:p-2">
+        <div className="min-h-48 short:min-h-24 overflow-y-auto overscroll-contain p-3 short:p-2">
           {error ? <p role="alert" className="text-xl text-ember">Couldn&apos;t open your bag. Try again.</p>
             : (tab === "items" ? items : jobs) === null ? <div className="h-40 animate-pulse bg-panel" aria-busy="true" />
             : tab === "items" ? (
               items!.length === 0 ? <Empty icon="bag" text="Nothing yet" /> : (
                 <>
-                <p className={`mb-2 text-base ${total >= BAG_MAX ? "text-ember" : "text-steel"}`}>Bag {total}/{BAG_MAX}{total >= BAG_MAX ? " · full, new drops are lost" : " · tap an item"}</p>
-                <ul className="grid grid-cols-4 gap-x-1.5 gap-y-2 sm:grid-cols-6 short:grid-cols-8">
-                  {items!.map((i) => (
-                    <li key={i.slug} className="flex min-w-0 flex-col items-center gap-1">
-                      <button type="button" aria-label={`${i.name}, ${i.qty}`} onClick={() => { setSel(i); setAsk(null); setNote(null); }} className={`relative flex aspect-square w-full items-center justify-center border-2 bg-panel enabled:hover:brightness-125 ${RARITY[i.rarity]?.ring ?? "border-steel"}`}>
-                        <ItemArt slug={i.slug} size={36} />
-                        <span className="absolute bottom-0 right-0 bg-ink/80 px-1 text-sm leading-4 text-paper">{i.qty}</span>
-                      </button>
-                      <span className={`w-full break-words text-center text-sm leading-3 ${RARITY[i.rarity]?.text ?? "text-paper"}`}>{i.name}</span>
+                <div className="mb-2 flex items-center gap-2">
+                  <img src="/ui/bag.png" alt="" width={22} height={22} draggable={false} />
+                  <div className="min-w-0 flex-1">
+                    <div className="h-2 border border-steel/60 bg-ink" role="progressbar" aria-label="Bag space" aria-valuemin={0} aria-valuemax={BAG_MAX} aria-valuenow={total}>
+                      <div className={`h-full ${total >= BAG_MAX ? "bg-ember" : total >= BAG_MAX * 0.8 ? "bg-gold" : "bg-leaf"}`} style={{ width: `${Math.min(100, (total / BAG_MAX) * 100)}%` }} />
+                    </div>
+                  </div>
+                  <span className={`shrink-0 text-lg tabular-nums ${total >= BAG_MAX ? "text-ember" : "text-paper"}`}>{total}/{BAG_MAX}</span>
+                </div>
+                <p className={`mb-2 text-sm ${total >= BAG_MAX ? "text-ember" : "text-steel"}`}>{total >= BAG_MAX ? "Bag full: new drops are lost." : "Tap an item to use it, or to see what it does."}</p>
+                <ul className="grid grid-cols-4 gap-1.5 border-2 border-steel/50 bg-ink/50 p-1.5 min-[420px]:grid-cols-5 sm:grid-cols-6 short:grid-cols-9">
+                  {items!.map((i) => {
+                    const r = RARITY[i.rarity] ?? RARITY.common;
+                    return (
+                      <li key={i.slug} className="min-w-0">
+                        <button type="button" title={i.name} aria-label={`${i.name}, ${i.qty}`} onClick={() => { setSel(i); setAsk(null); setNote(null); }}
+                          className={`group relative flex aspect-square w-full flex-col items-center justify-center border-2 bg-gradient-to-b from-panel to-night shadow-[inset_0_0_0_1px_rgba(0,0,0,0.5)] hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold ${r.ring}`}>
+                          <ItemArt slug={i.slug} size={40} />
+                          {i.qty > 1 && <span className="absolute bottom-0 right-0 bg-ink/90 px-1 text-sm leading-4 tabular-nums text-paper">{i.qty}</span>}
+                          <span className={`absolute left-0.5 top-0.5 h-1.5 w-1.5 ${i.rarity === "legendary" ? "bg-gold" : i.rarity === "rare" ? "bg-sky" : i.rarity === "uncommon" ? "bg-leaf" : "bg-transparent"}`} aria-hidden />
+                        </button>
+                        <span className={`mt-0.5 block w-full truncate text-center text-xs leading-3 ${r.text}`}>{i.name}</span>
+                      </li>
+                    );
+                  })}
+                  {Array.from({ length: Math.max(0, Math.max(30, Math.ceil(items!.length / 30) * 30) - items!.length) }, (_, k) => (
+                    <li key={`e${k}`} aria-hidden className="min-w-0">
+                      <div className="aspect-square w-full border-2 border-steel/20 bg-night/60 shadow-[inset_0_0_6px_rgba(0,0,0,0.7)]" />
+                      <span className="block h-3" />
                     </li>
                   ))}
                 </ul>
@@ -191,10 +211,10 @@ export function BagMenu({ onClose, onUse }: { onClose: () => void; /** On a floo
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-ink/70 p-3" onPointerDown={(e) => { e.stopPropagation(); if (e.target === e.currentTarget && !busy) { setSel(null); closeAsk(); } }}>
           <div role="dialog" aria-modal="true" aria-label={sel.name} className="pixel-box flex w-full max-w-sm flex-col gap-2 bg-night p-3 short:max-w-lg">
             <div className="flex items-center gap-3">
-              <div className={`flex h-14 w-14 shrink-0 items-center justify-center border-2 bg-panel ${RARITY[sel.rarity]?.ring ?? "border-steel"}`}><ItemArt slug={sel.slug} size={44} /></div>
+              <div className={`flex h-16 w-16 shrink-0 items-center justify-center border-2 bg-gradient-to-b from-panel to-ink ${RARITY[sel.rarity]?.ring ?? "border-steel"}`}><ItemArt slug={sel.slug} size={52} /></div>
               <div className="min-w-0">
                 <p className={`truncate text-2xl uppercase ${RARITY[sel.rarity]?.text ?? "text-paper"}`}>{sel.name}</p>
-                <p className="text-base text-steel">You have {sel.qty}</p>
+                <p className="text-base text-steel"><span className={RARITY[sel.rarity]?.text ?? ""}>{RARITY[sel.rarity]?.label ?? "Common"}</span> · You have {sel.qty}</p>
               </div>
             </div>
             {sel.blurb && <p className="text-lg text-paper/90">{sel.blurb}</p>}
