@@ -781,7 +781,8 @@ function FloorMap({ floor, seed, fighters, tutorialStep, players, floorUnlocked,
       if (now < a.gcd) return;
       const friends = A.filter((u) => !u.dead && dist(a, u) < 10);
       const foesNear = F.filter((f) => !f.dead && dist(a, f) < 8);
-      const fighting = foesNear.some((f) => f.target || f.provoked) || !!a.target;
+      // Shields, buffs, dodges and step skills are for a fight that has really begun: a foe is close and engaged, not just in view.
+      const fighting = foesNear.some((f) => dist(a, f) < 3.5 && (f.target || f.provoked)) || (!!a.target && !a.target.dead && dist(a, a.target) < 3);
       const hurtRatio = (u: Ag) => u.hp / u.max;
       for (const sk of a.skills) {
         if (now < sk.ready || a.en < sk.cost) continue;
