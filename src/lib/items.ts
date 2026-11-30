@@ -32,5 +32,8 @@ export const RARITY: Record<string, { ring: string; text: string; label: string 
 };
 
 /** "goblin_ear" -> "Goblin Ear" (the drop slugs are their names). */
-const NAMES: Record<string, string> = { ...Object.fromEntries(Object.entries(POTIONS).map(([k, v]) => [k, v.name])), teleport_stone: "Teleport Stone" };
+const NAMES: Record<string, string> = { ...Object.fromEntries(Object.entries(POTIONS).map(([k, v]) => [k, v.name])), teleport_stone: "Teleport Stone",
+  // Monster parts, named exactly as in the item table so toasts, bag and job board agree.
+  slime_gel: "Slimeball", spore_cap: "Sporedust", beetle_shell: "Stone Beetle Shell", brood_fang: "Broodmother Fang", frost_pelt: "Frost Alpha Pelt", goblin_crown: "Goblin Chief's Crown", golem_heart: "Colossus Heart", marsh_cap: "Marsh King's Cap", rime_core: "Rimewarden Core", slimeking_crest: "Slime King's Crest",
+};
 export const itemName = (slug: string) => NAMES[slug] ?? slug.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
