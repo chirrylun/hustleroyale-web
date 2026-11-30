@@ -75,6 +75,8 @@ export const isBossFloor = (floor: number) => floor > BOSS_BASE;
 export const levelRange = (floor: number): [number, number] => { const z = Math.max(1, zoneOf(floor)); return [(z - 1) * 10 + 1, z * 10]; };
 /** Art tier of an ordinary mob, by where its level sits in its floor's range. */
 const tierOf = (level: number) => RARITY[((level - 1) % 10) <= 2 ? 0 : ((level - 1) % 10) <= 5 ? 1 : 2];
+/** Floor 1's wild mobs all wear the plain (rank 1) look: green slimes, red mushrooms. The tougher looks belong to the boss room and the floors above. */
+const tierFor = (n: number, level: number) => (n === 1 ? RARITY[0] : tierOf(level));
 const RARITY = ["common", "uncommon", "rare", "legendary", "mini"] as const;
 
 /** Special mobs: one per floor, much tougher than anything else there, hunted by the job board's repeatable special quests. Mirrored in the server's rules.ts and the `minibosses` table. */
@@ -200,7 +202,7 @@ export function rollMob(n: number, rand: () => number): Omit<MobSpec, "id" | "x"
   const theme = themeOf(n);
   const kind = theme.mobs[Math.floor(rand() * theme.mobs.length)];
   const level = mobLevel(n, rand);
-  const rarity = tierOf(level);
+  const rarity = tierFor(n, level);
   return { kind, rarity, sprite: `mob_${kind}_${rarity}`, level, boss: false, ...mobStats(level, false, kind) };
 }
 
@@ -414,9 +416,9 @@ export function generateFloor(n: number, seed = 0): Floor {
       const g = grpId++, size = packSize(n, rand);
       for (let k = 0; k < size; k++) {
         const [px, py] = k === 0 ? [x, y] : nearestRoomy(nav, x + r(-1.4, 1.4), y + r(-1, 1));
-        spawn(kind, tierOf(lvl), lvl, false, px, py, g);
+        spawn(kind, tierFor(n, lvl), lvl, false, px, py, g);
       }
-    } else spawn(kind, tierOf(lvl), lvl, false, x, y);
+    } else spawn(kind, tierFor(n, lvl), lvl, false, x, y);
   }
   if (boss) { const [bx, by] = nearestRoomy(nav, exit[0] - 2.5, exit[1] - 0.2); spawn(theme.boss_mob, "legendary", zoneOf(n) * 10 + 2, true, bx, by); }
 
