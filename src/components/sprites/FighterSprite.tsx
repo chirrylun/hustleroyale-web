@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { useState } from "react";
 import motion from "@/lib/spriteMotion.json";
 import { ANIMS, COLS, heroScale, sheetUrl, type Role } from "@/lib/sprites/designs";
+import { overlaysOf } from "@/lib/look";
 
 export type Action = "attack" | "cast" | "hurt";
 export type Rest = "idle" | "walk" | "windup" | "stun";
@@ -30,22 +31,33 @@ export function FighterSprite({
   const step = name === "walk" && !still && (motion.stiffWalk as string[]).includes(sheet);
   const ms = BASE_MS[name] * (name === "walk" ? 1 / tempo : 1) * (rest === "stun" && !once ? 2 : 1);
 
+  // The body and what the fighter holds are separate sheets with the same frames, stacked and played in step.
+  const layers = [spriteKey.split("+")[0], ...overlaysOf(spriteKey)];
   return (
     <div
       key={`${name}-${once ? actionKey : "r"}`}
       className={clsx("aspect-square w-full", className)}
       aria-hidden="true"
-      onAnimationEnd={() => once && setDone(actionKey)}
-      style={{
-        backgroundImage: `url(${sheetUrl(spriteKey, role)})`,
-        backgroundSize: `${COLS * 100}% ${ANIMS.length * 100}%`,
-        backgroundPosition: `0% ${(row / (ANIMS.length - 1)) * 100}%`,
-        backgroundRepeat: "no-repeat",
-        transform: `${flip ? "scaleX(-1) " : ""}scale(${heroScale(spriteKey, role)})`,
-        transformOrigin: "50% 90%",
-        animation: still ? undefined : `spr ${ms}ms steps(${n}, jump-none) ${once ? "1 forwards" : "infinite"}${step ? `, spr-step ${ms}ms linear infinite` : ""}`,
-        ["--to" as string]: `${((n - 1) / (COLS - 1)) * 100}%`,
-      }}
-    />
+    >
+      <div className="relative aspect-square w-full">
+      {layers.map((layer, i) => (
+        <div
+          key={layer}
+          className="absolute inset-0"
+          onAnimationEnd={i === 0 ? () => once && setDone(actionKey) : undefined}
+          style={{
+            backgroundImage: `url(${sheetUrl(layer, role)})`,
+            backgroundSize: `${COLS * 100}% ${ANIMS.length * 100}%`,
+            backgroundPosition: `0% ${(row / (ANIMS.length - 1)) * 100}%`,
+            backgroundRepeat: "no-repeat",
+            transform: `${flip ? "scaleX(-1) " : ""}scale(${heroScale(layer, role)})`,
+            transformOrigin: "50% 90%",
+            animation: still ? undefined : `spr ${ms}ms steps(${n}, jump-none) ${once ? "1 forwards" : "infinite"}${step ? `, spr-step ${ms}ms linear infinite` : ""}`,
+            ["--to" as string]: `${((n - 1) / (COLS - 1)) * 100}%`,
+          }}
+        />
+      ))}
+      </div>
+    </div>
   );
 }

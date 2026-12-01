@@ -42,7 +42,8 @@ export const isBossSprite = (spriteKey: string): boolean => /^mob_[a-z]+_legenda
 export const bossScale = (spriteKey: string): number => mobScale(spriteKey) * (isBossSprite(spriteKey) ? BOSS_SIZE : 1);
 
 /** Keys look like `<archetype>_<rarity>`. Archetypes without art yet wear their class sheet at the same rarity. */
-export const sheetUrl = (key: string, role: Role) => {
+export const sheetUrl = (full: string, role: Role) => {
+  const key = full.split("+")[0]; // "body+gear_..." : the sheet of the body; what is held has its own sheets
   if (key.startsWith("armor_")) return `/sprites/${key}.png`; // a full armour set: the item slug is the sprite key
   if (key.startsWith("gear_")) return `/gear/preview/${key.slice(5)}.png`; // a weapon or shield overlay, drawn over a fighter's sheet
   if (key === "skeleton" || key === "novice_male" || key === "novice_female" || key.startsWith("mob_") || key.startsWith("recruit_")) return `/sprites/${key}.png`;
@@ -61,10 +62,17 @@ export const sheetUrl = (key: string, role: Role) => {
  */
 const ARCH_SCALE: Record<string, number> = { novice: 0.9, paladin: 1.1, recruit: 0.92 };
 const SHEET_SCALE: Record<string, number> = { healer_legendary: 0.92, tank_legendary: 0.95, tank_rare: 1.04, tank_uncommon: 1.07, necromancer_legendary: 1.07, marksman_legendary: 1.05, healer_uncommon: 1.04 };
-export const heroScale = (spriteKey: string, role: Role): number => {
+/** Weapons drawn natively on a class's armour sheet are brought up with that sheet; the others were drawn at the novice's size. */
+const HOSTED: Record<string, string> = { bow: "armor_archer", rifle: "armor_marksman", lute: "armor_bard" };
+export const heroScale = (full: string, role: Role): number => {
+  const spriteKey = full.split("+")[0];
   if (spriteKey.startsWith("mob_") || spriteKey === "skeleton") return 1;
   if (spriteKey.startsWith("armor_")) return ARCH_SCALE.novice * ((armorScale as Record<string, number>)[spriteKey] ?? 1); // armour sheets were cut at different sizes: bring each to the novice's
-  if (spriteKey.startsWith("gear_")) return ARCH_SCALE.novice; // overlays are drawn over the novice, so they share its size
+  if (spriteKey.startsWith("gear_")) {
+    const m = /^gear_([a-z]+)_(\d)_/.exec(spriteKey);
+    const host = m && HOSTED[m[1]] ? (armorScale as Record<string, number>)[`${HOSTED[m[1]]}_${m[2]}`] ?? 1 : 1;
+    return ARCH_SCALE.novice * host;
+  }
   const url = sheetUrl(spriteKey, role).replace("/sprites/", "").replace(".png", "");
   const arch = url.split("_")[0];
   return (SHEET_SCALE[url] ?? 1) * (ARCH_SCALE[arch] ?? 1);

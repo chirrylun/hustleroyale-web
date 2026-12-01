@@ -87,4 +87,4 @@ export const GEAR_MESSAGES: Record<string, string> = {
 export const gearError = (message: string) => GEAR_MESSAGES[Object.keys(GEAR_MESSAGES).find((k) => message.includes(k)) ?? ""] ?? "That didn't work. Try again.";
 
 /** "male" or "female", read from a novice's sprite key (class sprites are one look, so the default is fine). */
-export const genderOf = (f?: { gender?: string; template: { sprite_key: string } } | null) => (f?.gender ?? (f?.template.sprite_key.endsWith("female") ? "female" : "male"));
+export const genderOf = (f?: { gender?: string; template: { sprite_key: string } } | null) => (f?.gender ?? (/female(\+|$)/.test(f?.template.sprite_key ?? "") ? "female" : "male"));
