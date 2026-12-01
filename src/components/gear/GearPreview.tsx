@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
+import armorScale from "@/lib/armorScale.json";
 import { GearIcon, hasGearArt } from "@/components/gear/GearIcon";
 import { MAX_LEVEL, RANK_TEXT, artSlug, classLabel, maxRankOf, minLevel, rankName, statsAt, type GearBase } from "@/lib/gear";
 
@@ -19,6 +20,20 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 /** One still frame (idle, first pose) of a 6x6 sprite sheet. */
 function Still({ url }: { url: string }) {
   return <div className="absolute inset-0 [image-rendering:pixelated]" style={{ backgroundImage: `url(${url})`, backgroundSize: "600% 600%", backgroundPosition: "0 0", backgroundRepeat: "no-repeat" }} />;
+}
+
+/** Weapons drawn together with one class's armour: the preview shows them on that body (same rank), so the hand and the weapon line up exactly as drawn. */
+const HOST: Record<string, string> = { bow: "armor_archer", rifle: "armor_marksman", lute: "armor_bard" };
+
+/** Armour sheets were cut at different sizes; the game brings each to the novice's height (armorScale), and the weapon over it grows with it. */
+function Figure({ body, weapon }: { body: string; weapon?: string }) {
+  const f = (armorScale as Record<string, number>)[body.replace("/sprites/", "").replace(".png", "")] ?? 1;
+  return (
+    <div className="absolute inset-0" style={{ transform: f === 1 ? undefined : `scale(${f})`, transformOrigin: "50% 90%" }}>
+      <Still url={body} />
+      {weapon && <Still url={weapon} />}
+    </div>
+  );
 }
 
 /** What a piece is, in numbers: rank, level, stats, who can wear it, and whether it can still be enhanced or evolved. */
@@ -47,7 +62,8 @@ export function GearPreview({ base, rank = 1, level = 1, gender = "male", onClos
         {look ? (
           <>
             <div className="relative mx-auto aspect-square w-56 max-w-full bg-panel short:w-40" role="img" aria-label={drawn ? `A fighter wearing ${base.name}` : `${base.name} preview coming soon`}>
-              {drawn && armour ? <Still url={`/sprites/${sheet}.png`} />
+              {drawn && armour ? <Figure body={`/sprites/${sheet}.png`} />
+                : drawn && HOST[base.slug] ? <Figure body={`/sprites/${artSlug(HOST[base.slug], rank)}.png`} weapon={`/gear/preview/${artSlug(base.slug, rank)}_${g}.png`} />
                 : drawn ? (<><Still url={`/sprites/novice_${g}.png`} /><Still url={`/gear/preview/${artSlug(base.slug, rank)}_${g}.png`} /></>)
                 : <Still url={`/sprites/novice_${g}.png`} />}
             </div>

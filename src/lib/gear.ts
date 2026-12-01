@@ -39,7 +39,7 @@ export const rankName = (rank: number) => `Rank ${rank}`;
 export const RANK_TEXT = ["", "text-paper/70", "text-leaf", "text-sky", "text-gold"];
 export const RANK_RING = ["", "border-paper/40", "border-leaf", "border-sky", "border-gold"];
 export const SLOT_LABEL: Record<GearSlot, string> = { weapon: "Weapon", offhand: "Shield", armor: "Armor" };
-const KIND_GLYPH: Record<string, string> = { dagger: "🗡️", sword: "⚔️", mace: "🔨", staff: "🪄", shield: "🛡️", broadshield: "🛡️", armor: "🥋" };
+const KIND_GLYPH: Record<string, string> = { dagger: "🗡️", sword: "⚔️", mace: "🔨", staff: "🪄", bow: "🏹", rifle: "🔫", lute: "🪕", shield: "🛡️", broadshield: "🛡️", armor: "🥋" };
 export const kindGlyph = (kind: string) => KIND_GLYPH[kind] ?? "❔";
 
 /** A fighter's class for gear: today's archetypes map onto the new class tree (mirrors gear_class in the database). */

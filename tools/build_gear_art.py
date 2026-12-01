@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # Folder name -> gear class id, per zip (a later zip replaces an earlier one). The very first zip's "rogue" is the Thief look.
 SAME = {"battlemedic": "battle_medic", "darkmage": "blackmage", "fightertank": "fighter", "mage": "mage", "marksman": "marksman", "necromancer": "necromancer",
         "ninja": "ninja", "paladin": "paladin", "purehealer": "pure_healer", "rogue": "rogue", "samurai": "samurai", "shieldtank": "shield_tank",
-        "sharpshooter": "sharpshooter", "soldier": "soldier", "warden": "warden", "whitemage": "whitemage", "healer": "healer", "bard": "bard", "ranger": "ranger"}
+        "sharpshooter": "sharpshooter", "soldier": "soldier", "warden": "warden", "whitemage": "whitemage", "healer": "healer", "bard": "bard", "ranger": "ranger", "archer": "archer"}
 FOLDERS = {
     "armor": {**SAME, "rogue": "thief", "tank": "warrior"},
     "new": {**SAME, "rogue": "thief"},   # the second zip, its "rogue" repeats the Thief look
@@ -99,7 +99,8 @@ def overlays():
             Image.fromarray(rgba).save(dst, optimize=True)
             if g == "male":
                 # the item alone, from the attack row's first frame where it is held out and fully visible
-                icon_from(rgba[2 * CELL:3 * CELL, 0:CELL], ROOT / "public" / "gear" / "icons" / f"{slug}.png")
+                row = 0 if kind == "bow" else 2  # a bow shows best upright in the idle row; everything else from the attack row
+                icon_from(rgba[row * CELL:(row + 1) * CELL, 0:CELL], ROOT / "public" / "gear" / "icons" / f"{slug}.png")
                 done.append(slug)
     return done
 
