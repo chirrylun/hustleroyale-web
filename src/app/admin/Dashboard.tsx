@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { loadTimeline, logout } from "./actions";
 
@@ -119,10 +118,10 @@ export function Dashboard({ data: d, days }: { data: Overview; days: number }) {
     <div className="mx-auto max-w-7xl">
       <header className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap items-center gap-3 border-b border-white/10 bg-neutral-950/95 px-4 py-3 backdrop-blur">
         <h1 className="text-lg font-semibold">Pocket RPG · Admin</h1>
-        <nav className="flex gap-1">{[1, 7, 14, 30, 90].map((n) => <Link key={n} href={`/admin?days=${n}`} className={`rounded px-2 py-1 text-sm ${n === days ? "bg-amber-400 text-black" : "border border-white/15"}`}>{n === 1 ? "Today" : `${n}d`}</Link>)}</nav>
+        <nav className="flex gap-1">{[1, 7, 14, 30, 90].map((n) => <a key={n} href={`/admin?days=${n}`} className={`rounded px-2 py-1 text-sm ${n === days ? "bg-amber-400 text-black" : "border border-white/15"}`}>{n === 1 ? "Today" : `${n}d`}</a>)}</nav>
         <span className="ml-auto text-xs text-neutral-500">Updated {new Date(d.generated).toLocaleTimeString()}</span>
-        <Link href={`/admin?days=${days}`} className="rounded border border-white/15 px-2 py-1 text-sm">Refresh</Link>
-        <form action={logout}><button className="rounded border border-white/15 px-2 py-1 text-sm">Sign out</button></form>
+        <a href={`/admin?days=${days}`} className="rounded border border-white/15 px-2 py-1 text-sm">Refresh</a>
+        <form action={async () => { await logout(); location.replace("/admin"); }}><button className="rounded border border-white/15 px-2 py-1 text-sm">Sign out</button></form>
       </header>
 
       {noTracking && <p className="mb-4 rounded border border-amber-400/40 bg-amber-400/10 p-3 text-sm">No tracked events in this period yet. Page views, sessions and in-game events start collecting once this update is live; account, progress and funnel numbers below already come from existing game data.</p>}

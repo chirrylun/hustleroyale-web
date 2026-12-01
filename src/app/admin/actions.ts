@@ -1,7 +1,6 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { adminDb } from "./db";
 
 const COOKIE = "prpg-admin";
@@ -12,14 +11,13 @@ export async function login(_: string | null, form: FormData): Promise<string | 
   const { data, error } = await adminDb().rpc("admin_login", { p_username: String(form.get("username") ?? "").trim(), p_password: String(form.get("password") ?? "") });
   if (error || typeof data !== "string") return error?.message.includes("locked") ? "Too many tries. Wait 15 minutes." : "Wrong username or password.";
   (await cookies()).set(COOKIE, data, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/admin", maxAge: 12 * 3600 });
-  redirect("/admin");
+  return "ok";
 }
 
 export async function logout() {
   const t = await adminToken();
   if (t) await adminDb().rpc("admin_logout", { p_token: t });
   (await cookies()).delete({ name: COOKIE, path: "/admin" });
-  redirect("/admin");
 }
 
 export async function loadTimeline(userId: string) {
