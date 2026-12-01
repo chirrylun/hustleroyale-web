@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { connection } from "next/server";
 import { adminDb, adminToken } from "./db";
 import { Dashboard, type Overview } from "./Dashboard";
@@ -6,7 +7,15 @@ import { LoginForm } from "./LoginForm";
 
 export const metadata: Metadata = { title: "Admin · Pocket RPG", robots: { index: false, follow: false } };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
+export default function AdminPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
+  return (
+    <Suspense fallback={<main className="min-h-dvh bg-neutral-950" />}>
+      <AdminBody searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function AdminBody({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   await connection();
   const token = await adminToken();
   const days = [1, 7, 14, 30, 90].includes(Number((await searchParams).days)) ? Number((await searchParams).days) : 14;

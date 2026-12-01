@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { Pixelify_Sans } from "next/font/google";
 import "./globals.css";
 import { Analytics } from "@/components/Analytics";
@@ -23,7 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <Providers>{children}</Providers>
         <TapSound />
-        <Analytics />
+        <Suspense fallback={null}><Analytics /></Suspense>
       </body>
     </html>
   );
