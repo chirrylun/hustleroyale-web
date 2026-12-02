@@ -9,6 +9,7 @@ export interface Overview {
   daily: { day: string; visitors: number; users: number; signups: number; fights: number }[];
   funnel: { step: string; n: number }[];
   stages: { stage: number; n: number }[];
+  activity: { key: string; n: number; people: number; ever: number }[];
   retention: { day: string; cohort: number; d1: number; d3: number; d7: number }[];
   pages: { path: string; views: number; people: number; avg_sec: number }[];
   exits: { path: string; n: number }[];
@@ -31,6 +32,17 @@ const stageName = (s: number) => STAGE[s] ?? `Stage ${s}`;
 const PAGE: [RegExp, string][] = [[/^\/$/, "Landing / sign-in"], [/^\/login/, "Sign-in"], [/^\/home/, "Guild"], [/^\/training-ground/, "Training ground"], [/^\/floor\/(\d+)/, "Floor"], [/^\/market/, "Market"], [/^\/arena/, "Arena"], [/^\/team/, "Fighters"], [/^\/training/, "Training houses"], [/^\/leaderboard/, "Leaderboard"], [/^\/profile/, "Profile"], [/^\/lobby/, "Lobby"], [/^\/how-to-play/, "How to play"]];
 const pageName = (p: string) => { for (const [re, n] of PAGE) { const m = p.match(re); if (m) return n === "Floor" ? (Number(m[1]) > 100 ? `Floor ${Number(m[1]) - 100} boss room` : `Floor ${m[1]}`) : n; } return p; };
 const EVENT: Record<string, string> = { floor_enter: "Entered a floor", floor_wipe: "Whole party wiped out", job_taken: "Took a job", job_claimed: "Handed in a job", job_error: "Job board refused something", tutorial_step: "Moved on in the tutorial" };
+
+/** Everything players can do in the game, with the plain name shown on the page. Anything new the database reports still shows, under its own key. */
+const ACTIVITY: Record<string, string> = {
+  "earn:kill": "Killed monsters on the floors", "earn:quest": "Collected quest rewards", quest_accepted: "Accepted a quest", "earn:first_job": "Finished the first job",
+  arena: "Played arena fights", miniboss_killed: "Defeated a special monster", boss_rush: "Set a boss-rush record",
+  fighter_new: "Got a new fighter", levelup_chosen: "Picked a level-up bonus", training_started: "Sent a fighter to a training house",
+  gear_new: "Got new gear", trinket_new: "Got a trinket", decor_placed: "Decorated the guild",
+  "earn:alchemy": "Mixed potions at the Alchemist", "earn:alchemy_sale": "Sold potions",
+  listing_created: "Put something on the market", listing_sold: "Bought from the market", offer_made: "Made a market offer",
+};
+const activityName = (k: string) => ACTIVITY[k] ?? k.replace(/^earn:/, "").replace(/_/g, " ");
 
 const num = (n: number) => n.toLocaleString("en");
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "0%");
@@ -127,7 +139,11 @@ function UserPanel({ u, onClose }: { u: Overview["users"][number]; onClose: () =
   );
 }
 
-export function Dashboard({ data: d, days }: { data: Overview; days: number }) {
+const EMPTY: Overview = { generated: "", totals: { players: 0, new_players: 0, visitors: 0, active_users: 0, returning: 0, active_now: 0, events: 0, errors: 0, avg_session_min: 0, finished_training: 0, coins_in_game: 0 }, daily: [], funnel: [], stages: [], activity: [], retention: [], pages: [], exits: [], events: [], devices: [], sources: [], errors: [], users: [] };
+
+export function Dashboard({ data: raw, days }: { data: Overview; days: number }) {
+  // Missing pieces (a database that is a version behind the page) show as empty, never as a crash.
+  const d: Overview = { ...EMPTY, ...raw, totals: { ...EMPTY.totals, ...raw.totals } };
   const [open, setOpen] = useState<Overview["users"][number] | null>(null);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "online" | "stuck" | "quiet">("all");
@@ -141,6 +157,8 @@ export function Dashboard({ data: d, days }: { data: Overview; days: number }) {
   if (t.new_players > 0) tips.push(`${pct(t.finished_training, t.players)} of all players have finished training.`);
   if (t.active_users > 0) tips.push(`${t.returning} of ${t.active_users} active players came back on more than one day.`);
   if (t.errors > 0) tips.push(`${t.errors} browser errors were recorded. See "Things that broke" below.`);
+  const lead = [...d.activity].sort((a, b) => b.ever - a.ever)[0];
+  if (lead && t.players) tips.push(`The most common thing players do is "${activityName(lead.key).toLowerCase()}" (${pct(lead.ever, t.players)} of players).`);
   const topExit = d.exits[0];
   if (topExit) tips.push(`Most visits ended on ${pageName(topExit.path)} (${topExit.n}).`);
   const maxStage = Math.max(1, ...d.stages.map((s) => s.n));
@@ -148,6 +166,8 @@ export function Dashboard({ data: d, days }: { data: Overview; days: number }) {
   const users = d.users.filter((u) => u.username.toLowerCase().includes(q.toLowerCase()) && (filter === "all" || (filter === "online" ? status(u.last_seen).t === "Online" : filter === "stuck" ? u.stage < 8 : status(u.last_seen).t === "Gone quiet")));
   const exitMap = new Map(d.exits.map((e) => [e.path, e.n]));
   const maxEv = Math.max(1, ...d.events.map((e) => e.n));
+  const unused = Object.keys(ACTIVITY).filter((k) => !d.activity.some((a) => a.key === k)).map(activityName);
+  const doneThings = d.activity.reduce((n, a) => n + a.n, 0);
   return (
     <div className="mx-auto max-w-5xl">
       <header className="sticky top-0 z-10 -mx-4 mb-2 flex flex-wrap items-center gap-2 border-b border-white/10 bg-neutral-950/95 px-4 py-3 backdrop-blur">
@@ -165,6 +185,24 @@ export function Dashboard({ data: d, days }: { data: Overview; days: number }) {
         </div>
         {tips.length > 0 && <Box className="mt-3 border-amber-400/30 bg-amber-400/5"><p className="mb-1 text-sm font-semibold text-amber-300">What stands out</p><ul className="list-disc space-y-1 pl-5 text-sm">{tips.map((x) => <li key={x}>{x}</li>)}</ul></Box>}
         {t.events === 0 && <p className="mt-3 rounded border border-white/10 p-3 text-sm text-neutral-400">No visits have been tracked in this period yet. The drop-off and player numbers already work from the game&apos;s own data; visit and screen numbers fill in as people play.</p>}
+      </Section>
+
+      <Section title="What players do in the game" sub={`Every kind of activity the game records, not only the tutorial. The bar shows how many of all ${num(t.players)} players have ever done it; the numbers are for ${range}.`}>
+        <Box>
+          {d.activity.length === 0 ? <p className="text-sm text-neutral-400">No activity recorded yet.</p> : (
+            <ul className="space-y-2">
+              {[...d.activity].sort((a, b) => b.ever - a.ever || b.n - a.n).map((a) => (
+                <li key={a.key} className="grid grid-cols-[1fr_auto] items-center gap-x-3 text-sm sm:grid-cols-[17rem_1fr_auto]">
+                  <span className="col-span-2 sm:col-span-1">{activityName(a.key)}</span>
+                  <div className="h-3 rounded bg-white/5"><div className="h-3 rounded bg-violet-400/80" style={{ width: `${t.players ? Math.max(2, (a.ever / t.players) * 100) : 0}%` }} /></div>
+                  <span className="text-right tabular-nums"><b>{pct(a.ever, t.players)}</b> <span className="text-xs text-neutral-500">ever · {num(a.n)}× by {a.people} {a.people === 1 ? "player" : "players"} in {range}</span></span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {unused.length > 0 && d.activity.length > 0 && <p className="mt-3 rounded bg-white/5 p-2 text-xs text-neutral-400">Nobody has done these yet: {unused.join(", ")}.</p>}
+          {d.activity.length > 0 && doneThings === 0 && <p className="mt-2 text-xs text-neutral-500">Nothing new happened in {range}; the percentages are all-time.</p>}
+        </Box>
       </Section>
 
       <Section title="Where new players drop off" sub={`Everyone who made an account in ${range}, step by step in the order the game teaches things. The red bar is the biggest loss.`}>
